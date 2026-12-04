@@ -49,10 +49,19 @@ function signSessionToken(subjectId: string, role: "customer" | "plumber"): stri
   return `${payload}.${sig}`;
 }
 
-function verifySessionToken(
+export type SessionRole = "customer" | "plumber";
+
+export interface SessionClaims {
+  id: string;
+  jti?: string;
+  iat?: number;
+  exp: number;
+}
+
+export function readSessionClaims(
   token: string | undefined,
-  expectedRole: "customer" | "plumber"
-): { id: string } | null {
+  expectedRole: SessionRole
+): SessionClaims | null {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -80,10 +89,23 @@ function verifySessionToken(
     ) {
       return null;
     }
-    return { id: parsed.sub };
+    return {
+      id: parsed.sub,
+      jti: typeof parsed.jti === "string" ? parsed.jti : undefined,
+      iat: typeof parsed.iat === "number" ? parsed.iat : undefined,
+      exp: parsed.exp,
+    };
   } catch {
     return null;
   }
+}
+
+function verifySessionToken(
+  token: string | undefined,
+  expectedRole: SessionRole
+): { id: string } | null {
+  const claims = readSessionClaims(token, expectedRole);
+  return claims ? { id: claims.id } : null;
 }
 
 export function signCustomerSessionToken(customerId: string): string {

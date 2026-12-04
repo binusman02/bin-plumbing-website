@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { isCookieSessionRevoked } from "@/lib/session-revocation";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -66,7 +67,7 @@ export default async function PlumberPortalPage() {
     const cookieStore = await cookies();
     const token = cookieStore.get(PLUMBER_SESSION_COOKIE)?.value;
     const session = verifyPlumberSessionToken(token);
-    if (session) {
+    if (session && !(await isCookieSessionRevoked("plumber", token))) {
       const accounts = await getAllPlumberAccounts();
       const matched = accounts.find((a) => a.id === session.accountId);
       if (matched) {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { resolvePortalActor } from "@/lib/portal-auth";
+import { revokeAllSessionsForSubject } from "@/lib/session-revocation";
 import { getServiceSupabase } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { appendAuditLog, updatePlumberProfileFields } from "@/lib/marketplace";
@@ -152,6 +153,7 @@ export async function changePortalPasswordAction(input: {
         .from("customers")
         .update({ password_hash: hashPassword(input.newPassword), updated_at: new Date().toISOString() })
         .eq("id", actor.id);
+      await revokeAllSessionsForSubject("customer", actor.id, { keepCurrent: true });
       return { success: true };
     }
 
@@ -177,6 +179,7 @@ export async function changePortalPasswordAction(input: {
       .from("plumber_accounts")
       .update({ password_hash: hashPassword(input.newPassword) })
       .eq("id", acc.id);
+    await revokeAllSessionsForSubject("plumber", String(acc.id), { keepCurrent: true });
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || "Failed to update password." };

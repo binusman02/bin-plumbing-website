@@ -28,6 +28,7 @@ Run these files in order on a fresh or staging Supabase PostgreSQL database:
 16. `20261126_ai_workforce_os.sql` — Work Order columns on `ai_tasks`, plus `ai_handoffs` and `ai_reports`.
 17. `20261126_plumber_availability_onboarding.sql` — `plumbers.availability` and onboarding metadata columns.
 18. `20261128_public_amina_concierge.sql` — `ai_public_sessions` and message storage for the public Amina concierge (owner/admin-only RLS).
+19. `20261204_session_revocations.sql` — `session_revocations` (service-role only) so logout and password change can invalidate signed customer/plumber cookie sessions. Code fails open until this is applied.
 
 ## Storage Buckets (Private)
 - `chat-uploads` (`public = false`, 20 MB limit)

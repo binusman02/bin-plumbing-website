@@ -2,6 +2,7 @@ import { cookies, headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getServiceSupabase } from "@/lib/supabase/admin";
 import { getVerifiedAppRole } from "@/lib/auth-role";
+import { isCookieSessionRevoked } from "@/lib/session-revocation";
 import {
   CUSTOMER_SESSION_COOKIE,
   PLUMBER_SESSION_COOKIE,
@@ -217,7 +218,7 @@ export async function resolvePortalActor(
   if (!preferredRole || preferredRole === "customer") {
     const custToken = cookieStore.get(CUSTOMER_SESSION_COOKIE)?.value;
     const custSession = verifyCustomerSessionToken(custToken);
-    if (custSession) {
+    if (custSession && !(await isCookieSessionRevoked("customer", custToken))) {
       const { data: cust } = await adminSupabase
         .from("customers")
         .select("*")
@@ -238,7 +239,7 @@ export async function resolvePortalActor(
   if (!preferredRole || preferredRole === "plumber") {
     const plumberToken = cookieStore.get(PLUMBER_SESSION_COOKIE)?.value;
     const plumberSession = verifyPlumberSessionToken(plumberToken);
-    if (plumberSession) {
+    if (plumberSession && !(await isCookieSessionRevoked("plumber", plumberToken))) {
       // First check if session.accountId is a plumber_accounts row (standard fallback login)
       const { data: accountRow } = await adminSupabase
         .from("plumber_accounts")

@@ -7,7 +7,7 @@
 - [ ] If Turnstile is required in production, set `TURNSTILE_SECRET_KEY` and `REQUIRE_TURNSTILE=true`.
 
 ## Database & RLS (Staging First -> Production)
-- [ ] Apply all 18 migrations in `supabase/FLOWGUARD_DATABASE_MIGRATION_GUIDE.md` order on staging, ending with `20261123_security_hardening_and_backfill.sql`.
+- [ ] Apply all 19 migrations in `supabase/FLOWGUARD_DATABASE_MIGRATION_GUIDE.md` order on staging, ending with `20261123_security_hardening_and_backfill.sql`.
 - [ ] Verify `anon` cannot `INSERT` directly into `service_requests`, `plumbers`, or `enquiries`.
 - [ ] Verify `service_requests` legacy rows have `customer_id` and `assigned_plumber_id` backfilled.
 - [ ] Verify private buckets `chat-uploads` and `plumber-documents` have `public = false`.

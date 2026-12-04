@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getServiceSupabase } from "@/lib/supabase/admin";
 import { getVerifiedAppRole } from "@/lib/auth-role";
+import { revokeCurrentSession } from "@/lib/session-revocation";
 import { checkRateLimit } from "@/lib/security";
 import { SITE_URL } from "@/lib/seo";
 import { captureActionError } from "@/lib/ai-workforce/incident-monitor";
@@ -741,6 +742,7 @@ export async function requestPasswordResetAction(email: string) {
 }
 
 export async function logoutCustomerAction() {
+  await revokeCurrentSession("customer");
   const supabase = await createClient();
   await supabase.auth.signOut();
   const cookieStore = await cookies();
@@ -750,6 +752,7 @@ export async function logoutCustomerAction() {
 }
 
 export async function logoutPlumberAction() {
+  await revokeCurrentSession("plumber");
   const supabase = await createClient();
   await supabase.auth.signOut();
   const cookieStore = await cookies();

@@ -1,4 +1,5 @@
-﻿import type { Metadata } from "next";
+import { isCookieSessionRevoked } from "@/lib/session-revocation";
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { ShieldCheck, CheckCircle2, Award } from "lucide-react";
@@ -63,10 +64,9 @@ export default async function JoinAsPlumberPage() {
       email: (user.email || "").toLowerCase(),
     };
   } else {
-    const fallback = verifyPlumberSessionToken(
-      cookieStore.get(PLUMBER_SESSION_COOKIE)?.value
-    );
-    if (fallback) {
+    const fallbackToken = cookieStore.get(PLUMBER_SESSION_COOKIE)?.value;
+    const fallback = verifyPlumberSessionToken(fallbackToken);
+    if (fallback && !(await isCookieSessionRevoked("plumber", fallbackToken))) {
       const accounts = await getAllPlumberAccounts();
       const matched = accounts.find((a) => a.id === fallback.accountId);
       if (matched) {

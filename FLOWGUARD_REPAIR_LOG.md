@@ -27,7 +27,7 @@
 
 ## 5. Database, Flutter Signing & Tooling
 - **`supabase/migrations/20261123_security_hardening_and_backfill.sql`:** Dropped broad public `INSERT` policies, added `guard_plumber_self_update` trigger, `check_rate_limit_atomic` RPC, legacy ownership backfills, and unique active `payments.transaction_ref` index.
-- **`supabase/FLOWGUARD_DATABASE_MIGRATION_GUIDE.md`:** Documented all 18 migrations in execution order.
+- **`supabase/FLOWGUARD_DATABASE_MIGRATION_GUIDE.md`:** Documented all 19 migrations in execution order.
 - **`mobile/android/app/build.gradle.kts`:** Replaced debug release signing with `key.properties` / `FLOWGUARD_KEYSTORE_*` release signing and explicit `GradleException` when missing.
 - **`eslint.config.mjs`:** Excluded `mobile/**` and `videos/**` from ESLint.
 - **`tests/audit-security-workflow.test.ts`:** Added automated tests for session tokens, job lifecycle, payment integrity, and upload magic bytes.
