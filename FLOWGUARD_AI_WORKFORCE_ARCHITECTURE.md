@@ -33,4 +33,4 @@ FOUNDER / DIRECTOR
 ## 3. Ziat Retirement (Stage 1A)
 - `/api/ai/chat` returns HTTP `410 Gone` (`retired: true`).
 - `FlowGuardAiAssistant.tsx` and `mobile/lib/features/customer/ziat_assistant_sheet.dart` removed.
-- Customer Support AI replaces Ziat as an internal support workflow agent; no public chatbot was added.
+- Customer Support AI replaces Ziat as an internal support workflow agent. Later work added a public website concierge (Amina, `/api/public/amina/*`) and a signed-in customer concierge (Zainab); both are covered by SOP guards and Owner reporting.

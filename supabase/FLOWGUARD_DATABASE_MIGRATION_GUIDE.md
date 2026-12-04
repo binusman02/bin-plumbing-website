@@ -23,6 +23,11 @@ Run these files in order on a fresh or staging Supabase PostgreSQL database:
 11. `20261120_mobile_device_tokens.sql` — `device_tokens` table for FCM push notifications.
 12. `20261121_conversations_and_ownership.sql` — `conversations` and `conversation_participants` tables + `messages.conversation_id` + participant RLS.
 13. `20261123_security_hardening_and_backfill.sql` — Removes broad public direct-`INSERT` RLS policies, adds `guard_plumber_self_update` trigger, `check_rate_limit_atomic` RPC, legacy ownership backfills, and unique active `payments.transaction_ref` index.
+14. `20261123_ai_workforce_foundation.sql` — AI Workforce tables (`ai_agents`, `ai_tasks`, `ai_task_events`, `ai_agent_runs`, `ai_approvals`, `ai_tool_executions`, `ai_agent_memory`, `ai_knowledge_documents`, `ai_model_usage`, `ai_audit_logs`) with owner/admin-only RLS. Must run before items 15–18.
+15. `20261125_ai_team_notes.sql` — `ai_team_notes` handoff board (depends on `ai_agents`, `ai_tasks`).
+16. `20261126_ai_workforce_os.sql` — Work Order columns on `ai_tasks`, plus `ai_handoffs` and `ai_reports`.
+17. `20261126_plumber_availability_onboarding.sql` — `plumbers.availability` and onboarding metadata columns.
+18. `20261128_public_amina_concierge.sql` — `ai_public_sessions` and message storage for the public Amina concierge (owner/admin-only RLS).
 
 ## Storage Buckets (Private)
 - `chat-uploads` (`public = false`, 20 MB limit)
