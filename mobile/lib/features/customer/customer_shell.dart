@@ -525,7 +525,10 @@ class _CustomerShellState extends State<CustomerShell> {
         valueListenable: AppStateBadges.unreadMessagesCount,
         builder: (context, unreadMsgs, _) => NavigationBar(
           selectedIndex: _tabIndex,
-          onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+          onDestinationSelected: (idx) {
+            if (idx != _tabIndex) HapticFeedback.selectionClick();
+            setState(() => _tabIndex = idx);
+          },
           destinations: [
             const NavigationDestination(
               icon: Icon(Icons.home_outlined),

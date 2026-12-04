@@ -20,6 +20,19 @@ class FlowGuardApp extends StatelessWidget {
       title: "FlowGuard Plumbing",
       debugShowCheckedModeBanner: false,
       theme: FlowGuardTheme.light(),
+      // Respect system font size but cap it so layouts never break.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(
+            textScaler: mq.textScaler.clamp(
+              minScaleFactor: 0.9,
+              maxScaleFactor: 1.3,
+            ),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const SplashScreen(),
     );
   }
