@@ -121,7 +121,7 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
-      {/* 1. Full-Width Hero */}
+      {/* 1. Hero with quick-request card */}
       <section className="relative overflow-hidden bg-[#07152B] text-white">
         <Image
           src="/images/plumberz/carousel-1.jpg"
@@ -133,14 +133,18 @@ export default async function HomePage() {
           quality={75}
           className="object-cover object-[center_20%]"
         />
-        <div className="absolute inset-0 bg-[#07152B]/75" aria-hidden="true" />
+        <div
+          className="absolute inset-0 bg-gradient-to-r from-[#07152B] via-[#07152B]/85 to-[#07152B]/35"
+          aria-hidden="true"
+        />
 
-        <div className="relative mx-auto max-w-[1200px] px-4 py-20 sm:px-6 md:py-28 lg:px-8">
+        <div className="relative mx-auto grid max-w-[1200px] items-center gap-10 px-4 pb-24 pt-16 sm:px-6 md:pb-32 md:pt-24 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-wider text-[#F5B301]">
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#F5B301]/40 bg-[#F5B301]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#F5B301]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#F5B301]" aria-hidden="true" />
               {settings.company_name}
             </p>
-            <h1 className="mt-4 font-heading text-[34px] font-bold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[56px]">
+            <h1 className="mt-5 font-heading text-[34px] font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[56px]">
               Plumbing Services in Kano for Homes and Businesses
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[#C9D3E0] sm:text-lg">
@@ -163,33 +167,71 @@ export default async function HomePage() {
               </Link>
             </div>
           </div>
+
+          <form
+            action="/request"
+            method="get"
+            className="hidden rounded-2xl border border-white/15 bg-white p-6 text-[#1B2430] shadow-2xl lg:block"
+          >
+            <h2 className="font-heading text-lg font-bold text-[#0B1F3A]">
+              Start a request in 30 seconds
+            </h2>
+            <p className="mt-1 text-sm text-[#5B6675]">
+              Pick a service and we&apos;ll take you straight to the booking form.
+            </p>
+            <label htmlFor="hero-service" className="mt-5 block text-sm font-semibold text-[#0B1F3A]">
+              What do you need help with?
+            </label>
+            <select
+              id="hero-service"
+              name="service"
+              defaultValue=""
+              className="mt-2 h-12 w-full rounded-lg border border-[#E3E8EF] bg-white px-3 text-base text-[#1B2430] focus:border-[#0B1F3A] focus:outline-none"
+            >
+              <option value="">Choose a service</option>
+              {(settings.service_categories || [])
+                .filter((c) => c.visible !== false)
+                .map((c) => (
+                  <option key={c.id} value={c.title || c.name || c.slug}>
+                    {c.title || c.name}
+                  </option>
+                ))}
+            </select>
+            <button
+              type="submit"
+              className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#0B1F3A] px-6 text-base font-semibold text-white transition-colors hover:bg-[#122e55]"
+            >
+              Continue
+              <ArrowRight className="h-4 w-4 text-[#F5B301]" />
+            </button>
+            <p className="mt-3 text-center text-xs text-[#5B6675]">
+              Free to request. You approve the quote before any work starts.
+            </p>
+          </form>
         </div>
       </section>
 
-      {/* 1B. Trust Strip (True Operational Guarantees Only) */}
-      <section className="border-b border-[#E3E8EF] bg-[#F4F6F9]">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-1 divide-y divide-[#E3E8EF] px-4 sm:px-6 md:grid-cols-3 md:divide-x md:divide-y-0 lg:px-8">
-          <div className="flex items-center gap-3 py-4 md:pr-6">
-            <ShieldCheck className="h-5 w-5 shrink-0 text-[#0B1F3A]" />
-            <div>
-              <p className="text-sm font-bold text-[#0B1F3A]">Itemised Quotations</p>
-              <p className="text-xs text-[#5B6675]">Labour and materials separated clearly</p>
+      {/* 1B. Trust cards overlapping the hero (true operational guarantees only) */}
+      <section className="relative z-10 -mt-14 pb-4 md:-mt-16">
+        <div className="mx-auto grid max-w-[1200px] gap-3 px-4 sm:px-6 md:grid-cols-3 md:gap-4 lg:px-8">
+          {[
+            { icon: ShieldCheck, tone: "text-[#0B1F3A] bg-[#0B1F3A]/10", title: "Itemised Quotations", body: "Labour and materials separated clearly" },
+            { icon: CheckCircle2, tone: "text-emerald-700 bg-emerald-600/10", title: "Customer Approval Before Work", body: "No repairs start until you approve the quote" },
+            { icon: ArrowRight, tone: "text-[#7A5400] bg-[#F5B301]/20", title: "Tracking by Reference", body: "Follow every step using your ticket number" },
+          ].map(({ icon: Icon, tone, title, body }) => (
+            <div
+              key={title}
+              className="flex items-center gap-4 rounded-xl border border-[#E3E8EF] bg-white p-4 shadow-[0_10px_30px_-12px_rgba(11,31,58,0.25)]"
+            >
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+                <Icon className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-[#0B1F3A]">{title}</p>
+                <p className="text-xs text-[#5B6675]">{body}</p>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-3 py-4 md:px-6">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
-            <div>
-              <p className="text-sm font-bold text-[#0B1F3A]">Customer Approval Before Work</p>
-              <p className="text-xs text-[#5B6675]">No repairs start until you approve the quote</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 py-4 md:pl-6">
-            <ArrowRight className="h-5 w-5 shrink-0 text-[#F5B301]" />
-            <div>
-              <p className="text-sm font-bold text-[#0B1F3A]">Tracking by Reference</p>
-              <p className="text-xs text-[#5B6675]">Follow every step using your ticket number</p>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
@@ -221,7 +263,7 @@ export default async function HomePage() {
             {((settings.service_categories || []).filter((c) => c.visible !== false).slice(0, 6)).map((service) => (
               <article
                 key={service.id}
-                className="card-elevated flex flex-col overflow-hidden rounded-xl border border-[#E3E8EF] bg-white"
+                className="card-elevated group flex flex-col overflow-hidden rounded-2xl border border-[#E3E8EF] bg-white hover:border-[#F5B301]/60"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F4F6F9]">
                   <Image
@@ -231,7 +273,7 @@ export default async function HomePage() {
                     fill
                     quality={85}
                     sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 420px"
-                    className="object-cover"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 </div>
                 <div className="flex flex-1 flex-col p-6">
