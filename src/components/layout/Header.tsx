@@ -60,7 +60,7 @@ export default function Header({ companyName }: HeaderProps) {
         scrolled ? "shadow-md" : "shadow-none"
       }`}
     >
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-20 sm:h-24 flex items-center justify-between gap-4">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-20 sm:h-24 flex items-center justify-between gap-3 xl:gap-4">
         {/* Left: Full FlowGuard Plumbing Logo */}
         <Link
           href="/"
@@ -73,7 +73,7 @@ export default function Header({ companyName }: HeaderProps) {
             alt={rawBrandName || COMPANY.shortName}
             width={280}
             height={84}
-            className="h-16 w-auto max-w-[230px] object-contain sm:h-20 sm:max-w-none"
+            className="h-16 w-auto max-w-[230px] object-contain sm:h-20 sm:max-w-none lg:h-14 xl:h-20"
             priority
           />
         </Link>
@@ -81,7 +81,7 @@ export default function Header({ companyName }: HeaderProps) {
         {/* Middle: Desktop Navigation Links */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden lg:flex items-center gap-6 text-sm font-semibold"
+          className="hidden lg:flex items-center gap-4 xl:gap-6 text-[13px] xl:text-sm font-semibold"
         >
           {COMPANY.navigation.map((item) => {
             const isActive = pathname === item.href;
@@ -145,9 +145,9 @@ export default function Header({ companyName }: HeaderProps) {
 
           <Link
             href="/request"
-            className="inline-flex items-center gap-2 bg-[#F5B301] hover:bg-[#E0A200] text-[#0B1F3A] font-bold h-11 px-5 text-sm rounded-lg transition-colors duration-200 active:opacity-90 whitespace-nowrap"
+            className="inline-flex items-center gap-2 bg-[#F5B301] hover:bg-[#E0A200] text-[#0B1F3A] font-bold h-11 px-4 xl:px-5 text-sm rounded-lg transition-colors duration-200 active:opacity-90 whitespace-nowrap"
           >
-            <span>REQUEST A PLUMBER</span>
+            <span>Request a plumber</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -214,7 +214,7 @@ export default function Header({ companyName }: HeaderProps) {
                 onClick={closeAll}
                 className="w-full h-12 bg-[#F5B301] hover:bg-[#E0A200] text-[#0B1F3A] font-bold text-sm rounded-lg flex items-center justify-center gap-2 transition-colors"
               >
-                <span>REQUEST A PLUMBER</span>
+                <span>Request a plumber</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
 

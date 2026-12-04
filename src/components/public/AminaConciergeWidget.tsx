@@ -533,7 +533,7 @@ export default function AminaConciergeWidget({
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Chat with Amina"
-            className="group flex items-center gap-2.5 rounded-full border-2 border-[#F5B301] bg-[#0B1F3A] py-1.5 pl-1.5 pr-4 text-left text-white shadow-xl transition hover:scale-[1.02] hover:bg-[#122e55]"
+            className="group flex items-center gap-2.5 rounded-full border-2 border-[#F5B301] bg-[#0B1F3A] py-1.5 pl-1.5 pr-1.5 sm:pr-4 text-left text-white shadow-xl transition hover:scale-[1.02] hover:bg-[#122e55]"
           >
             <span className="relative h-9 w-9 shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -544,7 +544,7 @@ export default function AminaConciergeWidget({
               />
               <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0B1F3A] bg-emerald-400" />
             </span>
-            <span className="leading-tight">
+            <span className="hidden leading-tight sm:inline">
               <span className="block text-xs font-extrabold">Ask Amina</span>
               <span className="block text-[10px] text-[#F5B301]">
                 {ticketNumber ? `Ticket ${ticketNumber}` : "Online • Book or ask"}
