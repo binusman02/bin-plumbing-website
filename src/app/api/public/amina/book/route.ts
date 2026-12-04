@@ -81,6 +81,20 @@ export const POST = withIncidentMonitor(
     );
   }
 
+  // Per-phone and per-email caps stop one person from flooding dispatch or
+  // using the confirmation email as a spam relay from rotating IPs.
+  const phoneKey = phone.replace(/\D/g, "").slice(-10);
+  const [phoneRate, emailRate] = await Promise.all([
+    checkRateLimit("public_amina_book_phone", 3, 60 * 60 * 1000, phoneKey),
+    checkRateLimit("public_amina_book_email", 3, 60 * 60 * 1000, email),
+  ]);
+  if (!phoneRate.allowed || !emailRate.allowed) {
+    return NextResponse.json(
+      { error: "Too many bookings for this phone or email. Please try again later or call us." },
+      { status: 429 }
+    );
+  }
+
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json(
       { error: "Please enter a valid email address so we can notify you when a plumber is assigned." },

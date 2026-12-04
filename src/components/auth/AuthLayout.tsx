@@ -69,7 +69,7 @@ export function AuthLayout({
       <div className="mx-auto w-full max-w-[1200px]">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-sm font-medium text-[#C9D3E0] transition-colors hover:text-[#F5B301]"
+          className="site-chrome-link inline-flex items-center gap-2 text-sm font-medium text-[#C9D3E0] transition-colors hover:text-[#F5B301]"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to main website</span>

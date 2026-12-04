@@ -707,7 +707,7 @@ export async function sendBookingConfirmationEmail(params: {
   const adapter = params.emailAdapter ?? createDefaultEmailAdapter();
   const baseUrl =
     params.siteUrl ||
-    process.env.NEXT_PUBLIC_SITE_UR?.trim() ||
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     "https://flowguard-ng.vercel.app";
   const trackingUrl = `${baseUrl.replace(/\/$/, "")}/tracking?ticket=${encodeURIComponent(params.ticketNumber)}`;
   await adapter
@@ -771,7 +771,7 @@ export async function notifyCustomerOnPlumberAssigned(params: {
 
   const baseUrl =
     params.siteUrl ||
-    process.env.NEXT_PUBLIC_SITE_UR?.trim() ||
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     "https://flowguard-ng.vercel.app";
   const trackingUrl = `${baseUrl.replace(/\/$/, "")}/tracking?ticket=${encodeURIComponent(params.ticketNumber)}`;
 

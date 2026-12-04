@@ -21,9 +21,14 @@ export default async function PublicLayout({
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#1B2430]">
-      <Header companyName={settings.company_name} />
+      <div className="site-chrome">
+        <Header companyName={settings.company_name} />
+      </div>
       <main className="flex-1">{children}</main>
-      <Footer settings={settings} />
+      <div className="site-chrome">
+        <Footer settings={settings} />
+      </div>
+      <div className="site-chrome">
       <AminaConciergeWidget
         activeLocations={settings.active_coverage_locations || []}
         serviceOptions={categories
@@ -32,6 +37,7 @@ export default async function PublicLayout({
         defaultState={settings.default_state || "Kano State"}
       />
       <WhatsAppFloatingButton whatsapp={settings.company_whatsapp || settings.company_phone} />
+      </div>
     </div>
   );
 }

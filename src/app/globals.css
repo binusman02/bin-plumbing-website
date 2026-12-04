@@ -101,3 +101,54 @@ textarea:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
+
+/* ------------------------------------------------------------------
+ * Installed-app (PWA) behaviour. Applies only when launched from the
+ * home screen, so the normal website is unchanged.
+ * ------------------------------------------------------------------ */
+.site-chrome {
+  display: contents;
+}
+
+html[data-standalone] .site-chrome {
+  display: none !important;
+}
+
+html[data-standalone],
+html[data-standalone] body {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+html[data-standalone] body {
+  padding-top: env(safe-area-inset-top);
+}
+
+html[data-standalone] button,
+html[data-standalone] [role="button"],
+html[data-standalone] nav,
+html[data-standalone] label {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html[data-standalone] input,
+html[data-standalone] textarea,
+html[data-standalone] select {
+  font-size: 16px; /* stops iOS zoom-on-focus */
+}
+
+html[data-standalone] a,
+html[data-standalone] button {
+  min-height: 44px;
+}
+
+@media (display-mode: standalone) {
+  .card-elevated:hover {
+    box-shadow: 0 4px 20px -4px rgba(11, 31, 58, 0.06);
+  }
+}
+
+html[data-standalone] .site-chrome-link {
+  display: none !important;
+}
