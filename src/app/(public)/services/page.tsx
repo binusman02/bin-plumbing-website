@@ -95,8 +95,12 @@ export default async function ServicesPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(servicesJsonLd) }}
       />
       {/* Compact Top Banner */}
-      <section className="bg-[#07152B] py-14 text-white md:py-20">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#07152B] via-[#0B1F3A] to-[#12335f] py-14 text-white md:py-20">
+        <div
+          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#F5B301]/10 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
           <p className="text-sm font-semibold uppercase tracking-wider text-[#F5B301]">
             Services
           </p>
@@ -111,6 +115,13 @@ export default async function ServicesPage() {
               Active service areas: <span className="font-semibold text-white">{activeAreas.join(", ")}</span>
             </p>
           )}
+          <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold">
+            {["Itemised quotation", "You approve before work", "Track by ticket number"].map((chip) => (
+              <span key={chip} className="rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-[#E6ECF4]">
+                {chip}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -122,7 +133,7 @@ export default async function ServicesPage() {
               <article
                 id={service.id}
                 key={service.id}
-                className="card-elevated flex flex-col overflow-hidden rounded-xl border border-[#E3E8EF] bg-white"
+                className="card-elevated group flex flex-col overflow-hidden rounded-2xl border border-[#E3E8EF] bg-white hover:border-[#F5B301]/60"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F4F6F9]">
                   <Image
@@ -132,7 +143,7 @@ export default async function ServicesPage() {
                     fill
                     quality={85}
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 420px"
-                    className="object-cover"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 </div>
                 <div className="flex flex-1 flex-col p-6">
@@ -151,10 +162,10 @@ export default async function ServicesPage() {
                     </Link>
                     <Link
                       href={`/request?service=${encodeURIComponent(service.title || service.slug)}`}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-[#0B1F3A] transition-colors hover:text-[#E0A200]"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#F5B301] px-4 text-sm font-semibold text-[#0B1F3A] transition-colors hover:bg-[#E0A200]"
                     >
                       Request This Service
-                      <ArrowRight className="h-4 w-4 text-[#F5B301]" />
+                      <ArrowRight className="h-4 w-4" />
                     </Link>
                   </div>
                 </div>
