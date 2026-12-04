@@ -104,14 +104,12 @@ export async function POST(request: Request) {
     } else {
       // Strictly use verified actor.role and actor.id — never trust body.userId
       await updateChatPresence(actor.role, actor.id);
-      // Mark incoming undelivered messages as delivered (NEVER read) when actor is online
-      const nowIso = new Date().toISOString();
-      const sb = getServiceSupabase();
-      await sb
-        .from("messages")
-        .update({ delivered_at: nowIso })
-        .eq("recipient_role", actor.role)
-        .is("delivered_at", null);
+      // Heartbeat = this device is online, so messages ADDRESSED TO THIS ACTOR become
+      // "delivered" (never "read"). Scoped by role + id so it can never touch anyone else's chats.
+      await acknowledgeMessageDeliveryForActor({
+        actorId: actor.id,
+        actorRole: actor.role,
+      }).catch(() => 0);
     }
 
     return NextResponse.json(

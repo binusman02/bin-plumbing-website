@@ -77,14 +77,9 @@ export function usePortalRealtimeChat({
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       syncTicketMessages(msg.ticket_number);
     },
-    onRead: ({ ticketNumber, viewerRole }) => {
-      setMessages((prev) =>
-        prev.map((m) => {
-          if (m.ticket_number !== ticketNumber || m.sender_role === viewerRole) return m;
-          const readBy = Array.isArray(m.read_by) ? m.read_by : [m.sender_role];
-          return readBy.includes(viewerRole) ? m : { ...m, read_by: [...readBy, viewerRole] };
-        })
-      );
+    // Ticks come from the server only; a read signal just refreshes the thread.
+    onRead: ({ ticketNumber }) => {
+      if (ticketNumber && ticketSet.has(ticketNumber)) syncTicketMessages(ticketNumber);
     },
     onPresenceSync: (p) => {
       setPresence((prev) => ({

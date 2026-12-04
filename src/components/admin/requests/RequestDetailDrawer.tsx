@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   ArrowLeft,
   CheckCircle2,
-  Eye,
   Loader2,
   MessageCircle,
   Phone,

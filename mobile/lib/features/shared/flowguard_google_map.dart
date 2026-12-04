@@ -78,6 +78,8 @@ class _FlowGuardGoogleMapState extends State<FlowGuardGoogleMap> {
   static String _runtimeSatelliteTile =
       FlowGuardGoogleMap._defaultFallbackSatelliteTile;
   static bool _configFetched = false;
+  // Default view comes from the server (same value the website uses); falls back to Kano.
+  static LatLng _runtimeCenter = FlowGuardGoogleMap._kanoCenter;
 
   String get _effectiveToken {
     final compileToken = FlowGuardGoogleMap._mapboxAccessToken.trim();
@@ -108,7 +110,10 @@ class _FlowGuardGoogleMapState extends State<FlowGuardGoogleMap> {
     final token = _effectiveToken;
     if (token.isNotEmpty) {
       MapboxOptions.setAccessToken(token);
-    } else if (!_configFetched) {
+    }
+    // Always pull the shared map settings once (tiles, default centre) so the app
+    // matches the website even when a build-time token exists.
+    if (!_configFetched) {
       _resolveRuntimeToken();
     }
   }
@@ -125,6 +130,19 @@ class _FlowGuardGoogleMapState extends State<FlowGuardGoogleMap> {
           final token = (data["mapboxPublicToken"] ?? "").toString().trim();
           final street = (data["streetTileUrl"] ?? "").toString().trim();
           final sat = (data["satelliteTileUrl"] ?? "").toString().trim();
+          final c = data["serviceAreaCenter"];
+          if (c is Map) {
+            final lat = (c["lat"] as num?)?.toDouble();
+            final lng = (c["lng"] as num?)?.toDouble();
+            if (lat != null &&
+                lng != null &&
+                lat >= -90 &&
+                lat <= 90 &&
+                lng >= -180 &&
+                lng <= 180) {
+              _runtimeCenter = LatLng(lat, lng);
+            }
+          }
           if (street.startsWith("https://")) {
             _runtimeStreetTile = street;
           }
@@ -160,7 +178,7 @@ class _FlowGuardGoogleMapState extends State<FlowGuardGoogleMap> {
     if (_myLocation != null) {
       return _myLocation!;
     }
-    return FlowGuardGoogleMap._kanoCenter;
+    return _runtimeCenter;
   }
 
   double get _targetZoom =>

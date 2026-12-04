@@ -69,7 +69,11 @@ export async function GET(
     const { data: attachedMsgs } = await adminSupabase
       .from("messages")
       .select("id, ticket_number, is_internal, deleted_for_everyone")
-      .filter("attachment->>url", "ilike", `%${encodeURIComponent(safeName)}%`)
+      .filter(
+        "attachment->>url",
+        "ilike",
+        `%${encodeURIComponent(safeName).replace(/[\\%_]/g, (c) => `\\${c}`)}`
+      )
       .limit(1);
 
     const attachedMsg = attachedMsgs?.[0];

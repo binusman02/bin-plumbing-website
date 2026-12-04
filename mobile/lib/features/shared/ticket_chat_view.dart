@@ -539,30 +539,15 @@ class _TicketChatViewState extends State<TicketChatView> {
                                           if (isMe &&
                                               item.lastReceiptStatus !=
                                                   null) ...[
-                                            ValueListenableBuilder<int>(
-                                              valueListenable: PresenceService
-                                                  .instance.stateVersion,
-                                              builder: (_, __, ___) {
-                                                final pres =
-                                                    resolveMobileThreadPresence(
-                                                  item: item,
-                                                  viewerRole: widget.senderRole,
-                                                );
-                                                final showSingle =
-                                                    item.lastReceiptStatus ==
-                                                            "sent" &&
-                                                        !pres.isOnline;
-                                                return Icon(
-                                                  showSingle
-                                                      ? Icons.done_rounded
-                                                      : Icons.done_all_rounded,
-                                                  size: 15,
-                                                  color: item.lastReceiptStatus ==
-                                                          "read"
-                                                      ? const Color(0xFF0284C7)
-                                                      : FlowGuardTheme.mutedText,
-                                                );
-                                              },
+                                            Icon(
+                                              item.lastReceiptStatus == "sent"
+                                                  ? Icons.done_rounded
+                                                  : Icons.done_all_rounded,
+                                              size: 15,
+                                              color: item.lastReceiptStatus ==
+                                                      "read"
+                                                  ? const Color(0xFF0284C7)
+                                                  : FlowGuardTheme.mutedText,
                                             ),
                                             const SizedBox(width: 4),
                                           ],
@@ -1015,7 +1000,6 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
       unawaited(
         PresenceService.instance.broadcastEvent("new_message", {
           "ticketNumber": widget.conversation.ticketNumber,
-          if (!sendInternal && confirmedMap != null) "message": confirmedMap,
         }),
       );
     } catch (_) {
@@ -1105,7 +1089,6 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
       unawaited(
         PresenceService.instance.broadcastEvent("new_message", {
           "ticketNumber": widget.conversation.ticketNumber,
-          if (!sendInternal && confirmedMap != null) "message": confirmedMap,
         }),
       );
       _scrollToBottom();
@@ -1231,7 +1214,6 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
       unawaited(
         PresenceService.instance.broadcastEvent("new_message", {
           "ticketNumber": widget.conversation.ticketNumber,
-          if (!sendInternal && confirmedMap != null) "message": confirmedMap,
         }),
       );
       _scrollToBottom();
@@ -1706,32 +1688,17 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
                                               color: Color(0xFF667781),
                                             )
                                           else
-                                            ValueListenableBuilder<int>(
-                                              valueListenable: PresenceService
-                                                  .instance.stateVersion,
-                                              builder: (_, __, ___) {
-                                                final live =
-                                                    resolveMobileThreadPresence(
-                                                  item: widget.conversation,
-                                                  viewerRole: widget.senderRole,
-                                                  serverAdminOnline:
-                                                      _serverAdminOnline,
-                                                  serverPlumberOnline:
-                                                      _serverPlumberOnline,
-                                                  serverCustomerOnline:
-                                                      _serverCustomerOnline,
-                                                );
-                                                return Icon(
-                                                  (status == "sent" &&
-                                                          !live.isOnline)
-                                                      ? Icons.done_rounded
-                                                      : Icons.done_all_rounded,
-                                                  size: 14,
-                                                  color: status == "read"
-                                                      ? const Color(0xFF0284C7)
-                                                      : const Color(0xFF667781),
-                                                );
-                                              },
+                                            Icon(
+                                              // WhatsApp rule: 1 grey tick = sent,
+                                              // 2 grey = delivered, 2 blue = read.
+                                              // Decided by the server only, never by "online".
+                                              status == "sent"
+                                                  ? Icons.done_rounded
+                                                  : Icons.done_all_rounded,
+                                              size: 14,
+                                              color: status == "read"
+                                                  ? const Color(0xFF0284C7)
+                                                  : const Color(0xFF667781),
                                             ),
                                         ],
                                       ],

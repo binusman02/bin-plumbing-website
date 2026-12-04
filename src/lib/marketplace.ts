@@ -2423,14 +2423,20 @@ export async function getMessagesForRequest(
   return (data || []).map(mapMessageRow);
 }
 
-export async function getAllMessages(): Promise<JobMessage[]> {
+/**
+ * Admin-wide message feed. Bounded to the newest `limit` messages so admin pages
+ * stay fast as the table grows (previously unbounded). Returned oldest-first.
+ */
+export async function getAllMessages(limit = 3000): Promise<JobMessage[]> {
   if (isBuildPhase()) return [];
   const supabase = getServiceSupabase();
+  const safeLimit = Math.min(Math.max(Math.floor(limit) || 3000, 1), 10000);
   const { data } = await supabase
     .from("messages")
     .select("*")
-    .order("created_at", { ascending: true });
-  return (data || []).map(mapMessageRow);
+    .order("created_at", { ascending: false })
+    .limit(safeLimit);
+  return (data || []).reverse().map(mapMessageRow);
 }
 
 export async function postJobMessage(params: {
@@ -2802,13 +2808,18 @@ export async function acknowledgeMessageDeliveryForActor(params: {
   const recipientId = params.actorRole === "admin" ? "admin" : params.actorId;
   let updated = 0;
 
+  // Delivery is only ever stamped for messages that were actually ADDRESSED to this
+  // actor. The caller has already proven (verifyTicketAccess) that the actor belongs to
+  // the ticket when a ticketNumber is given, so receipts are matched by role there.
   try {
     let query = supabase
       .from("message_receipts")
       .select("id, message_id")
       .eq("recipient_role", params.actorRole)
-      .eq("recipient_id", recipientId)
       .is("delivered_at", null);
+    if (!params.ticketNumber) {
+      query = query.eq("recipient_id", recipientId);
+    }
 
     if (params.ticketNumber) {
       const { data: ticketMsgs } = await supabase
@@ -2833,14 +2844,42 @@ export async function acknowledgeMessageDeliveryForActor(params: {
     // Fallback if message_receipts not yet migrated
   }
 
-  // Also stamp legacy messages.delivered_at if null for incoming messages
-  if (params.ticketNumber) {
-    await supabase
-      .from("messages")
-      .update({ delivered_at: nowIso })
-      .eq("ticket_number", params.ticketNumber)
-      .neq("sender_role", params.actorRole)
-      .is("delivered_at", null);
+  // Legacy messages.delivered_at: only messages addressed to this actor's role,
+  // never internal notes that a customer must not know about.
+  // When no ticketNumber is supplied for a non-admin actor, resolve the actor's owned
+  // ticket numbers instead of filtering by messages.recipient_id (which may be unmigrated or null).
+  let scopedTickets: string[] | null = params.ticketNumber ? [params.ticketNumber] : null;
+  if (!scopedTickets && params.actorRole !== "admin") {
+    const ownerCol = params.actorRole === "customer" ? "customer_id" : "assigned_plumber_id";
+    const { data: ownedReqs } = await supabase
+      .from("service_requests")
+      .select("ticket_number")
+      .eq(ownerCol, params.actorId);
+    scopedTickets = (ownedReqs || [])
+      .map((r) => (r.ticket_number ? String(r.ticket_number) : ""))
+      .filter(Boolean);
+    if (scopedTickets.length === 0) {
+      return updated;
+    }
+  }
+
+  let legacy = supabase
+    .from("messages")
+    .update({ delivered_at: nowIso })
+    .eq("recipient_role", params.actorRole)
+    .neq("sender_role", params.actorRole)
+    .is("delivered_at", null);
+  if (scopedTickets && scopedTickets.length === 1) {
+    legacy = legacy.eq("ticket_number", scopedTickets[0]);
+  } else if (scopedTickets && scopedTickets.length > 1) {
+    legacy = legacy.in("ticket_number", scopedTickets);
+  }
+  if (params.actorRole === "customer") {
+    legacy = legacy.eq("is_internal", false);
+  }
+  const { data: legacyUpdated } = await legacy.select("id");
+  if (updated === 0 && Array.isArray(legacyUpdated)) {
+    updated = legacyUpdated.length;
   }
 
   return updated;
@@ -2859,7 +2898,7 @@ export async function markTicketMessagesReadForActor(params: {
 
   const { data: rows } = await supabase
     .from("messages")
-    .select("id, sender_role, is_internal, read_by, admin_read, delivered_at")
+    .select("id, sender_role, recipient_role, is_internal, read_by, admin_read, delivered_at")
     .eq("ticket_number", params.ticketNumber);
 
   const eligibleRows = (rows || []).filter((m) => {
@@ -2915,13 +2954,18 @@ export async function markTicketMessagesReadForActor(params: {
     const needsAdminRead = params.actorRole === "admin" && m.admin_read === false;
     if (!readBy.includes(params.actorRole) || needsAdminRead) {
       if (!readBy.includes(params.actorRole)) readBy.push(params.actorRole);
+      // read_by / admin_read track who has SEEN a message (admin supervises every chat).
+      // read_at / delivered_at are the SENDER-facing receipt, so they are only stamped
+      // when the person reading is the one the message was actually sent to.
+      const isIntendedRecipient = String(m.recipient_role || "") === params.actorRole;
       updatePromises.push(
         supabase
           .from("messages")
           .update({
             read_by: readBy,
-            read_at: nowIso,
-            delivered_at: m.delivered_at || nowIso,
+            ...(isIntendedRecipient
+              ? { read_at: nowIso, delivered_at: m.delivered_at || nowIso }
+              : {}),
             ...(params.actorRole === "admin" ? { admin_read: true } : {}),
           })
           .eq("id", m.id)
@@ -2990,7 +3034,10 @@ export async function getMessagesForAuthorizedTicket(params: {
       if (rcpts && rcpts.length > 0) {
         // For outgoing messages, compute status strictly from intended recipients' receipts
         if (mapped.sender_role === params.actorRole) {
-          const relevant = rcpts.filter((x) => x.recipient_role !== params.actorRole);
+          // Ticks follow the person the message was SENT TO (not every watcher of the chat).
+          const others = rcpts.filter((x) => x.recipient_role !== params.actorRole);
+          const primary = others.filter((x) => x.recipient_role === mapped.recipient_role);
+          const relevant = primary.length > 0 ? primary : others;
           if (relevant.some((x) => Boolean(x.read_at))) {
             mapped.receipt_status = "read";
             mapped.read_at = relevant.find((x) => x.read_at)?.read_at || mapped.read_at;
@@ -3015,8 +3062,8 @@ export async function getMessagesForAuthorizedTicket(params: {
       } else {
         // Legacy fallback when message_receipts row doesn't exist
         const readBy = mapped.read_by || [];
-        const otherRead = readBy.some((role) => role !== mapped.sender_role);
-        if (mapped.read_at || otherRead) mapped.receipt_status = "read";
+        const recipientRead = readBy.includes(mapped.recipient_role);
+        if (mapped.read_at || recipientRead) mapped.receipt_status = "read";
         else if (mapped.delivered_at) mapped.receipt_status = "delivered";
         else mapped.receipt_status = "sent";
       }

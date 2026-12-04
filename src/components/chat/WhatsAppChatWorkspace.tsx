@@ -530,30 +530,14 @@ export function WhatsAppChatWorkspace({
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       syncTicketMessages(msg.ticket_number);
     },
-    onRead: ({ ticketNumber, viewerRole }) => {
-      const nowIso = new Date().toISOString();
-      setMessages((prev) =>
-        prev.map((m) => {
-          if (m.ticket_number !== ticketNumber || m.sender_role === viewerRole) return m;
-          const readBy = Array.isArray(m.read_by) ? m.read_by : [m.sender_role];
-          return {
-            ...m,
-            read_at: m.read_at || nowIso,
-            delivered_at: m.delivered_at || nowIso,
-            read_by: readBy.includes(viewerRole) ? readBy : [...readBy, viewerRole],
-            ...(viewerRole === "admin" ? { admin_read: true } : {}),
-          };
-        })
-      );
+    // Ticks are decided ONLY by the server (who the message was sent to, and whether
+    // that person really received/opened it). A read/delivered signal just triggers a
+    // fresh fetch; it must never flip ticks locally for whoever happened to open the chat.
+    onRead: ({ ticketNumber }) => {
+      if (ticketNumber) syncTicketMessages(ticketNumber, true);
     },
-    onDelivered: ({ ticketNumber, viewerRole }) => {
-      const nowIso = new Date().toISOString();
-      setMessages((prev) =>
-        prev.map((m) => {
-          if (m.ticket_number !== ticketNumber || m.sender_role === viewerRole) return m;
-          return { ...m, delivered_at: m.delivered_at || nowIso };
-        })
-      );
+    onDelivered: ({ ticketNumber }) => {
+      if (ticketNumber) syncTicketMessages(ticketNumber, true);
     },
     onTyping: (data) => {
       if (data.senderRole === actorRole) return;
@@ -1034,10 +1018,8 @@ export function WhatsAppChatWorkspace({
           }
           return next;
         });
-        broadcastRealtimeEvent("new_message", {
-          ticketNumber: targetTicket,
-          ...(sentMsg.is_internal ? {} : { message: sentMsg }),
-        });
+        // Signal only: the message text is never pushed over the shared public channel.
+        broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket });
         broadcastRealtimeEvent("notification_sync", {});
       } else {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
@@ -1167,7 +1149,11 @@ export function WhatsAppChatWorkspace({
           ? actorRole === "plumber"
             ? "admin"
             : "plumber"
-          : "customer",
+          : actorRole === "customer"
+            ? activeThread?.req?.assigned_plumber_id
+              ? "plumber"
+              : "admin"
+            : "customer",
         message: `Voice Note (${durationSec}s)`,
         is_internal: isInternal,
         reply_to_id: replyId,
@@ -1209,10 +1195,7 @@ export function WhatsAppChatWorkspace({
               ? prev.filter((m) => m.id !== optimisticId)
               : prev.map((m) => (m.id === optimisticId ? sentMsg : m))
           );
-          broadcastRealtimeEvent("new_message", {
-            ticketNumber: targetTicket,
-            ...(sentMsg.is_internal ? {} : { message: sentMsg }),
-          });
+          broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket });
           broadcastRealtimeEvent("notification_sync", {});
         } else {
           setMessages((prev) => prev.filter((m) => m.id !== optimisticId));

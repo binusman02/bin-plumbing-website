@@ -35,6 +35,22 @@ export interface OwnedConversationSummary {
   online: boolean;
 }
 
+/**
+ * WhatsApp rule: a tick only changes when the person the message was SENT TO has
+ * really received (delivered_at) or opened (read_at / read_by) it. Being "online"
+ * or someone else opening the chat must never upgrade the tick.
+ */
+export function receiptForMessage(
+  m: Record<string, unknown> | null
+): "sent" | "delivered" | "read" | null {
+  if (!m) return null;
+  const recipient = String(m.recipient_role || "");
+  const readBy = Array.isArray(m.read_by) ? (m.read_by as unknown[]).map(String) : [];
+  if (m.read_at != null || (recipient && readBy.includes(recipient))) return "read";
+  if (m.delivered_at != null) return "delivered";
+  return "sent";
+}
+
 let conversationsTableMissingUntil = 0;
 
 function isMissingConversationsTable(err: unknown): boolean {
@@ -272,11 +288,6 @@ export async function listOwnedConversationsForActor(actor: PortalActor): Promis
       }
 
       const lastSender = last ? String(last.sender_role || "") : null;
-      const otherRead =
-        last != null &&
-        (last.read_at != null ||
-          (Array.isArray(last.read_by) &&
-            last.read_by.some((r) => String(r) !== lastSender)));
       const exactPlumberOnline =
         presence.onlinePlumberIds.includes(pid) || pRow?.is_online === true;
       const exactCustomerOnline = cid
@@ -286,13 +297,7 @@ export async function listOwnedConversationsForActor(actor: PortalActor): Promis
         actor.role === "customer"
           ? exactPlumberOnline
           : exactCustomerOnline;
-      const receipt: "sent" | "delivered" | "read" | null = last
-        ? otherRead
-          ? "read"
-          : last.delivered_at != null || directPeerOnline
-            ? "delivered"
-            : "sent"
-        : null;
+      const receipt = receiptForMessage(last);
 
       summaries.push({
         conversationId: dbConv ? String(dbConv.id) : convId,
@@ -386,18 +391,7 @@ export async function listOwnedConversationsForActor(actor: PortalActor): Promis
       }
 
       const lastSender = last ? String(last.sender_role || "") : null;
-      const otherRead =
-        last != null &&
-        (last.read_at != null ||
-          (Array.isArray(last.read_by) &&
-            last.read_by.some((r) => String(r) !== lastSender)));
-      const receipt: "sent" | "delivered" | "read" | null = last
-        ? otherRead
-          ? "read"
-          : last.delivered_at != null || presence.adminOnline
-            ? "delivered"
-            : "sent"
-        : null;
+      const receipt = receiptForMessage(last);
 
       const assignedPlumberId = req.assigned_plumber_id
         ? String(req.assigned_plumber_id)
