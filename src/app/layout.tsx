@@ -212,6 +212,7 @@ export default function RootLayout({
           <OrganizationJsonLd />
         </Suspense>
         <ServiceWorkerRegister />
+        <StandaloneMode />
         <ClientIncidentReporter />
         {children}
         <SpeedInsights />

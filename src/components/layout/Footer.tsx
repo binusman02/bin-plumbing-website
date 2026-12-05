@@ -43,7 +43,7 @@ export default function Footer({ settings }: FooterProps) {
             </Link>
             {phone && (
               <a
-                href={`tel:${phone.replace(/s+/g, "")}`}
+                href={`tel:${phone.replace(/\s+/g, "")}`}
                 className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/30 px-6 text-base font-semibold text-white transition-colors hover:border-[#F5B301] hover:text-[#F5B301]"
               >
                 <Phone className="h-4 w-4" />

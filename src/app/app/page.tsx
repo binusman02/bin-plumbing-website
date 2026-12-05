@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getVerifiedAppRole } from "@/lib/auth-role";
 import { resolvePortalActor } from "@/lib/portal-auth";
 
+export const instant = false;
+
 export const metadata = {
   title: "FlowGuard",
   robots: { index: false, follow: false },
