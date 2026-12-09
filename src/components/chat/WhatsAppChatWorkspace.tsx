@@ -1532,7 +1532,7 @@ export function WhatsAppChatWorkspace({
             )}
 
             {/* Messages Feed */}
-            <div className="relative flex-1 overflow-hidden bg-[#FBF7F0]">
+            <div className="relative flex-1 overflow-hidden bg-[#F6F0E4] bg-[radial-gradient(#E2D7C3_0.8px,transparent_0.8px)] [background-size:18px_18px]">
               <div
                 ref={messagesFeedRef}
                 onScroll={() => {
@@ -1544,11 +1544,11 @@ export function WhatsAppChatWorkspace({
                     setUnseenBelowCount(0);
                   }
                 }}
-                className="h-full space-y-3 overflow-y-auto p-4"
+                className="mx-auto h-full max-w-3xl overflow-y-auto px-3.5 py-4 sm:px-5"
               >
               {threadMessages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0B1F3A]/8 text-[#0B1F3A]">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0B1F3A] shadow-sm">
                     <MessageSquare className="h-5 w-5" />
                   </div>
                   <p className="mt-3 font-heading text-base font-bold tracking-[-0.02em] text-[#0B1F3A]">
@@ -1562,6 +1562,12 @@ export function WhatsAppChatWorkspace({
                   const dayLabel = formatDayLabel(msg.created_at);
                   const prevDayLabel = prevMsg ? formatDayLabel(prevMsg.created_at) : "";
                   const showDay = dayLabel !== prevDayLabel;
+                  const sameSenderAsPrev =
+                    Boolean(prevMsg) &&
+                    !showDay &&
+                    prevMsg!.sender_role === msg.sender_role &&
+                    prevMsg!.sender_name === msg.sender_name &&
+                    Boolean(prevMsg!.is_internal) === Boolean(msg.is_internal);
                   const quoted = msg.reply_to_id
                     ? visibleMessages.find((m) => m.id === msg.reply_to_id)
                     : null;
@@ -1579,140 +1585,143 @@ export function WhatsAppChatWorkspace({
                       data-message-id={msg.id}
                       data-highlighted={isHighlighted ? "true" : "false"}
                       data-highlight-pulse={isHighlighted ? String(highlightPulseCount) : undefined}
-                      className="space-y-2 scroll-mt-20"
+                      className={`scroll-mt-20 ${sameSenderAsPrev ? "mt-1" : "mt-3.5"}`}
                     >
                       {showDay && (
-                        <div className="flex justify-center py-1">
-                          <span className="rounded-full bg-white px-3 py-0.5 text-[10px] font-semibold text-slate-500 shadow-sm">
+                        <div className="my-3 flex justify-center">
+                          <span className="rounded-full bg-[#E7DFD0]/85 px-3 py-1 text-[11px] font-medium text-[#6B6557]">
                             {dayLabel}
                           </span>
                         </div>
                       )}
                       {firstUnreadId === msg.id && (
-                        <div className="my-2 flex items-center gap-2">
-                          <span className="h-px flex-1 bg-[#F5B301]/40" />
-                          <span className="rounded-full bg-[#F5B301]/20 px-3 py-0.5 text-[10px] font-bold text-[#0B1F3A]">
-                            Unread messages
+                        <div className="my-3 flex items-center gap-2">
+                          <span className="h-px flex-1 bg-[#F5B301]/50" />
+                          <span className="rounded-full bg-[#F5B301]/25 px-3 py-0.5 text-[11px] font-semibold text-[#0B1F3A]">
+                            New
                           </span>
-                          <span className="h-px flex-1 bg-[#F5B301]/40" />
+                          <span className="h-px flex-1 bg-[#F5B301]/50" />
                         </div>
                       )}
-                      <div className={`group flex ${isMine ? "justify-end" : "justify-start"}`}>
+                      <div className={`group flex items-end gap-1.5 ${isMine ? "justify-end" : "justify-start"}`}>
+                        {/* Floating action pills on left for outgoing */}
+                        {isMine && !msg.deleted_for_everyone && (
+                          <div className="mb-1 hidden items-center gap-0.5 rounded-full border border-[#E7DFD0] bg-white/95 px-1.5 py-0.5 text-[#6B6557] opacity-0 shadow-xs transition group-hover:opacity-100 sm:flex">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReplyTo(msg);
+                                if (msg.is_internal && (actorRole === "admin" || actorRole === "plumber")) {
+                                  setVisibilityMode("private_plumber");
+                                }
+                              }}
+                              title="Reply"
+                              className="rounded-full p-1 hover:bg-[#0B1F3A]/8 hover:text-[#0B1F3A]"
+                            >
+                              <Reply className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(msg.message || "");
+                                setCopiedId(msg.id);
+                                setTimeout(() => setCopiedId(null), 1500);
+                              }}
+                              title="Copy"
+                              className="rounded-full p-1 hover:bg-[#0B1F3A]/8 hover:text-[#0B1F3A]"
+                            >
+                              <Copy className="h-3 w-3" />
+                            </button>
+                            {msg.message && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMsg(msg);
+                                  setEditDraft(msg.message);
+                                  setReplyTo(null);
+                                }}
+                                title="Edit"
+                                className="rounded-full p-1 hover:bg-[#0B1F3A]/8 hover:text-[#0B1F3A]"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleDeleteMessage(msg, "for_everyone")
+                              }
+                              title="Delete"
+                              className="rounded-full p-1 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+
                         <div
-                          className={`relative max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm shadow-sm transition-all duration-300 sm:max-w-[70%] ${
+                          className={`relative max-w-[82%] px-3.5 py-2 text-[14.5px] leading-[1.45] transition-all duration-200 sm:max-w-[70%] ${
                             msg.is_internal
-                              ? "border border-amber-300 bg-amber-50 text-amber-950"
+                              ? "rounded-[20px] rounded-bl-[6px] border border-[#F5B301]/50 bg-[#FFF8E1] text-[#14213D] shadow-[0_1px_2px_rgba(11,31,58,0.06)]"
                               : isMine
-                                ? "bg-[#0B1F3A] text-white"
-                                : "border border-slate-200 bg-white text-slate-800"
+                                ? "rounded-[20px] rounded-br-[6px] bg-[#0B1F3A] text-white shadow-[0_1px_3px_rgba(11,31,58,0.18)]"
+                                : "rounded-[20px] rounded-bl-[6px] bg-white text-[#14213D] shadow-[0_1px_2px_rgba(11,31,58,0.08)]"
                           } ${
                             isHighlighted
-                              ? "ring-4 ring-[#F5B301] ring-offset-2 shadow-xl"
+                              ? "ring-2 ring-[#F5B301] ring-offset-2 ring-offset-[#F6F0E4]"
                               : ""
                           }`}
                         >
-                          {(!isMine || msg.is_internal) && (
-                            <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
+                          {((!isMine && !sameSenderAsPrev) || msg.is_internal) && (
+                            <div className="mb-0.5 flex items-center gap-1.5 text-[11px]">
                               <span
-                                className={`font-bold ${
+                                className={`font-semibold ${
                                   msg.is_internal
-                                    ? "text-amber-800"
+                                    ? "text-[#8A6200]"
                                     : "text-[#0B1F3A]"
                                 }`}
                               >
                                 {msg.sender_name}
-                                {msg.is_internal && (
-                                  <span className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-amber-200/70 px-1.5 py-0.2 text-[9px] uppercase text-amber-900">
-                                    <Lock className="h-2.5 w-2.5" /> Internal
-                                  </span>
-                                )}
                               </span>
-                            </div>
-                          )}
-                          {!msg.deleted_for_everyone && (
-                            <div className="mb-0.5 flex items-center justify-end gap-1 opacity-0 transition group-hover:opacity-100">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setReplyTo(msg);
-                                  if (msg.is_internal && (actorRole === "admin" || actorRole === "plumber")) {
-                                    setVisibilityMode("private_plumber");
-                                  }
-                                }}
-                                title="Reply"
-                                className="rounded p-0.5 hover:bg-black/10"
-                              >
-                                <Reply className="h-3 w-3" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard?.writeText(msg.message || "");
-                                  setCopiedId(msg.id);
-                                  setTimeout(() => setCopiedId(null), 1500);
-                                }}
-                                title="Copy"
-                                className="rounded p-0.5 hover:bg-black/10"
-                              >
-                                <Copy className="h-3 w-3" />
-                              </button>
-                              {isMine && msg.message && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingMsg(msg);
-                                    setEditDraft(msg.message);
-                                    setReplyTo(null);
-                                  }}
-                                  title="Edit"
-                                  className="rounded p-0.5 hover:bg-black/10"
-                                >
-                                  <Pencil className="h-3 w-3" />
-                                </button>
+                              {msg.is_internal && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#F5B301]/25 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#0B1F3A]">
+                                  <Lock className="h-2.5 w-2.5" /> Private
+                                </span>
                               )}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleDeleteMessage(
-                                    msg,
-                                    isMine || actorRole === "admin" ? "for_everyone" : "for_me"
-                                  )
-                                }
-                                title="Delete"
-                                className="rounded p-0.5 hover:bg-rose-500/20"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
                             </div>
                           )}
 
                           {quoted && (
                             <div
-                              className={`mb-1.5 rounded-lg border-l-2 px-2 py-1 text-[11px] ${
+                              className={`mb-1.5 rounded-[12px] border-l-2 px-2.5 py-1.5 text-xs ${
                                 isMine
-                                  ? "border-[#F5B301] bg-white/10 text-slate-200"
-                                  : "border-[#0B1F3A] bg-slate-100 text-slate-600"
+                                  ? "border-[#F5B301] bg-white/10 text-white/85"
+                                  : "border-[#0B1F3A] bg-[#FBF7F0] text-[#6B6557]"
                               }`}
                             >
                               <p className="font-semibold">{quoted.sender_name}</p>
-                              <p className="truncate">{quoted.message || "Attachment"}</p>
+                              <p className="truncate opacity-85">{quoted.message || "Attachment"}</p>
                             </div>
                           )}
 
                           {msg.deleted_for_everyone ? (
-                            <p className="italic opacity-70">{msg.message}</p>
+                            <p className="italic opacity-65">{msg.message}</p>
                           ) : (
                             <>
-                              {msg.message && <p className="whitespace-pre-wrap leading-relaxed">{msg.message}</p>}
+                              {msg.message && <p className="whitespace-pre-wrap break-words">{msg.message}</p>}
                               {msg.attachment && (
-                                <div className="mt-2">
+                                <div className="mt-1.5">
                                   <ChatAttachmentBubble attachment={msg.attachment} isDark={isMine} />
                                 </div>
                               )}
                             </>
                           )}
 
-                          <div className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-75">
+                          <div
+                            className={`mt-1 flex items-center justify-end gap-1 text-[10px] tabular-nums ${
+                              isMine && !msg.is_internal ? "text-white/65" : "text-[#6B6557]"
+                            }`}
+                          >
                             {copiedId === msg.id && <span className="mr-1 text-emerald-400">Copied</span>}
                             {msg.edited_at && !msg.deleted_for_everyone && (
                               <span className="mr-1 italic opacity-80">Edited</span>
@@ -1728,6 +1737,50 @@ export function WhatsAppChatWorkspace({
                             )}
                           </div>
                         </div>
+
+                        {/* Floating action pills on right for incoming */}
+                        {!isMine && !msg.deleted_for_everyone && (
+                          <div className="mb-1 hidden items-center gap-0.5 rounded-full border border-[#E7DFD0] bg-white/95 px-1.5 py-0.5 text-[#6B6557] opacity-0 shadow-xs transition group-hover:opacity-100 sm:flex">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReplyTo(msg);
+                                if (msg.is_internal && (actorRole === "admin" || actorRole === "plumber")) {
+                                  setVisibilityMode("private_plumber");
+                                }
+                              }}
+                              title="Reply"
+                              className="rounded-full p-1 hover:bg-[#0B1F3A]/8 hover:text-[#0B1F3A]"
+                            >
+                              <Reply className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(msg.message || "");
+                                setCopiedId(msg.id);
+                                setTimeout(() => setCopiedId(null), 1500);
+                              }}
+                              title="Copy"
+                              className="rounded-full p-1 hover:bg-[#0B1F3A]/8 hover:text-[#0B1F3A]"
+                            >
+                              <Copy className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleDeleteMessage(
+                                  msg,
+                                  actorRole === "admin" ? "for_everyone" : "for_me"
+                                )
+                              }
+                              title="Delete"
+                              className="rounded-full p-1 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -1743,24 +1796,24 @@ export function WhatsAppChatWorkspace({
                     setUnseenBelowCount(0);
                     endRef.current?.scrollIntoView({ behavior: "smooth" });
                   }}
-                  className="absolute bottom-3 right-4 z-10 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-[#0B1F3A] px-3 py-1.5 text-[11px] font-bold text-white shadow-lg transition hover:bg-[#132f57]"
+                  className="absolute bottom-3 right-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white shadow-md"
                 >
-                  ↓ {unseenBelowCount} new {unseenBelowCount === 1 ? "message" : "messages"}
+                  ↓ {unseenBelowCount} new
                 </button>
               )}
             </div>
 
             {/* Composer */}
-            <div className="border-t border-slate-200 bg-white px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:p-3">
+            <div className="border-t border-[#E7DFD0] bg-[#FBF7F0] px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:px-5 md:py-3">
               {sendError && (
-                <p className="mb-2 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">
+                <p className="mb-2 rounded-[12px] bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">
                   {sendError}
                 </p>
               )}
               {editingMsg && (
-                <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border-l-4 border-[#0B1F3A] bg-slate-50 px-3 py-1.5 text-xs">
+                <div className="mb-2 flex items-center justify-between gap-2 rounded-[14px] border-l-4 border-[#0B1F3A] bg-white px-3 py-2 text-xs">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-[#0B1F3A]">Editing message</p>
+                    <p className="font-semibold text-[#0B1F3A]">Edit</p>
                     <input
                       type="text"
                       value={editDraft}
@@ -1774,14 +1827,14 @@ export function WhatsAppChatWorkspace({
                           setEditDraft("");
                         }
                       }}
-                      className="mt-1 h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                      className="mt-1 h-9 w-full rounded-[10px] border border-[#E7DFD0] bg-[#FBF7F0] px-2.5 text-sm text-[#14213D] focus:border-[#0B1F3A] focus:outline-none"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleSaveEdit}
                     disabled={isPending || !editDraft.trim()}
-                    className="flex h-7 w-7 items-center justify-center rounded bg-[#0B1F3A] text-white disabled:opacity-40"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0B1F3A] text-white disabled:opacity-40"
                     aria-label="Save edit"
                   >
                     <Check className="h-3.5 w-3.5" />
@@ -1794,25 +1847,18 @@ export function WhatsAppChatWorkspace({
                     }}
                     aria-label="Cancel edit"
                   >
-                    <X className="h-4 w-4 text-slate-400" />
+                    <X className="h-4 w-4 text-[#6B6557]" />
                   </button>
                 </div>
               )}
               {replyTo && (
-                <div className="mb-2 flex items-center justify-between rounded-lg border-l-4 border-[#F5B301] bg-slate-50 px-3 py-1.5 text-xs">
+                <div className="mb-2 flex items-center justify-between rounded-[14px] border-l-4 border-[#F5B301] bg-white px-3 py-2 text-xs">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="font-semibold text-[#0B1F3A]">Replying to {replyTo.sender_name}</p>
-                      {replyTo.is_internal && (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                          <Lock className="h-2.5 w-2.5" /> Locked (Hidden from customer)
-                        </span>
-                      )}
-                    </div>
-                    <p className="truncate text-slate-500">{replyTo.message || "Attachment"}</p>
+                    <p className="font-semibold text-[#0B1F3A]">{replyTo.sender_name}</p>
+                    <p className="truncate text-[#6B6557]">{replyTo.message || "Attachment"}</p>
                   </div>
                   <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
-                    <X className="h-4 w-4 text-slate-400" />
+                    <X className="h-4 w-4 text-[#6B6557]" />
                   </button>
                 </div>
               )}
@@ -1823,30 +1869,29 @@ export function WhatsAppChatWorkspace({
               )}
 
               {(actorRole === "admin" || actorRole === "plumber") && (
-                <div className="mb-2 flex items-center gap-2">
+                <div className="mb-2 flex items-center gap-1.5">
                   <button
                     type="button"
                     disabled={Boolean(replyTo?.is_internal)}
                     onClick={() => setVisibilityMode("public_customer")}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
                       visibilityMode === "public_customer" && !replyTo?.is_internal
                         ? "bg-[#0B1F3A] text-white"
-                        : "bg-slate-100 text-slate-600"
+                        : "border border-[#E7DFD0] bg-white text-[#6B6557]"
                     }`}
                   >
-                    {actorRole === "admin" ? "Customer & Team" : "Customer & Admin"}
+                    Public
                   </button>
                   <button
                     type="button"
                     onClick={() => setVisibilityMode("private_plumber")}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold ${
                       visibilityMode === "private_plumber" || replyTo?.is_internal
-                        ? "bg-amber-500 text-white"
-                        : "bg-slate-100 text-slate-600"
+                        ? "bg-[#F5B301] text-[#0B1F3A]"
+                        : "border border-[#E7DFD0] bg-white text-[#6B6557]"
                     }`}
                   >
-                    <Lock className="h-3 w-3" />{" "}
-                    {actorRole === "admin" ? "Internal Note (Team Only)" : "Private to Admin"}
+                    <Lock className="h-3 w-3" /> Private
                   </button>
                 </div>
               )}
