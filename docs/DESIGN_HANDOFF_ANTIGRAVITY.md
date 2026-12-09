@@ -79,8 +79,46 @@ Write a summary at the bottom of this file under "Antigravity report": files cha
 
 ## Antigravity report
 
-(empty. Fill this in.)
+Branch: `feat/ai-workforce` (local commits only; nothing pushed or merged).
+
+### Local commits & files changed
+
+1. `bda3666` — `feat(customer): redesign PWA home hero, tracking sheet, 4-tab nav, and offline state`
+   - `src/components/portal/PortalShell.tsx` (dynamic 4-column vs 5-column bottom nav so 4-tab portals center cleanly)
+   - `src/app/offline/page.tsx` (Rule 9 offline screen: "You're offline, your job is not.", dispatch line, gold "Call FlowGuard" CTA)
+   - `src/components/customer/CustomerPortalClient.tsx` (4 tabs: Home, Jobs, Chat, Me; removed Payments tab; offline banner; edge-to-edge navy hero with pulsing live dot, big Bricolage ETA, 4-segment progress bar, gold "Watch on map" + round call; flat "Earlier" list with Naira prices on right; plain "Book another plumber" row)
+   - `src/components/customer/CustomerRequestModals.tsx` (full-bleed map first, drag-handle cream bottom sheet, "Arrives ..." + distance, plumber row with initials avatar + rating + round gold call + round chat, flat Quote + Payment rows side-by-side, `16px` inputs)
+2. `fb47091` — `feat(mobile): redesign customer home hero, 4-tab nav, and tracking sheet`
+   - `mobile/lib/features/customer/customer_shell.dart` (4 tabs: Home, Jobs, Chat, Me; skeleton loading; offline/error banner; navy hero with 4-segment progress bar; flat "Earlier" list + "Book another plumber" row)
+   - `mobile/lib/features/customer/customer_request_detail_page.dart` (full-bleed `FlowGuardGoogleMap` first, floating 44px back button, drag-handle cream sheet, plumber row, flat Quote + Payment/Receipt rows)
+3. `ad454ec` — `feat(plumber): redesign PWA Today hero, 4-tab nav, and flat job drawer`
+   - `src/components/plumber/PlumberPortalClient.tsx` (4 tabs: Today, Jobs, Chat, Me; online/offline toggle top right; offline banner; navy hero with NEXT job + gold "Navigate"; two quiet stats below hero; flat "Later" list; payouts folded into Me)
+   - `src/components/plumber/PlumberJobDrawer.tsx` (full-bleed map first when active, flat `#E7DFD0`-divided cream sheet, `16px` quote inputs, single state-driven primary gold button: Start trip -> Arrived -> Start work -> Complete)
+4. `2d18d64` — `feat(mobile): redesign plumber Today hero, 4-tab nav, and flat job detail`
+   - `mobile/lib/features/plumber/plumber_shell.dart` (4 tabs: Today, Jobs, Chat, Me; online/offline toggle top right; navy hero with NEXT job + gold "Navigate"; two quiet stats; flat "Later" list; skeleton loading; offline/error banner; payouts in Me)
+   - `mobile/lib/features/plumber/plumber_job_detail_page.dart` (full-bleed map first when active, floating 44px back button, drag-handle cream sheet, 4-segment progress bar, flat customer/issue/workflow rows, skeleton loading)
+5. `d0c24a8` — `feat(admin): redesign dashboard hero, flat lists, and calmer requests table`
+   - `src/components/admin/AdminLayoutShell.tsx` (aligned portal title/role label)
+   - `src/components/admin/DashboardClient.tsx` (single navy hero leading with requests waiting for assignment, quiet 4-stat strip, flat `#E7DFD0`-divided lists for Latest requests, Needs attention, Plumbers, and Recent guides)
+   - `src/components/admin/RequestsManagerClient.tsx` (restyled in place: 6 default columns, calm `#E7DFD0` row dividers, small status text chips, tabular Naira amounts, simple phone flat list with status on right)
+6. `9ad6b1f` — `fix(customer): replace missing COMPANY.phone with dispatch hotline constant`
+   - `src/app/offline/page.tsx`, `src/components/customer/CustomerPortalClient.tsx`, `src/components/customer/CustomerRequestModals.tsx`
+
+### Commands run & results
+
+- `.\node_modules\.bin\tsc.cmd --noEmit` -> **PASS** (exit code 0, 0 errors)
+- `npm test` -> **PASS** (exit code 0, `tests 138`, `suites 16`, `pass 138`, `fail 0`)
+- `.\node_modules\.bin\eslint.cmd` on all 9 changed web files -> **PASS** (exit code 0, 0 errors, 0 warnings)
+- `flutter analyze --no-pub` (in `mobile/`) -> **PASS** (`No issues found! (ran in 40.8s)`)
+- `flutter test --no-pub` (in `mobile/`) -> **PASS** (`+3: All tests passed!`)
+- `npm run dev` -> Next.js 16.4.6 (Turbopack) started cleanly at `http://localhost:3000` (`Ready in 1043ms`).
+
+### Left undone / NOT verified
+
+- **Live browser viewport & font check (375 px / 1280 px, `scrollWidth === innerWidth`, `getComputedStyle`):** NOT verified. The built-in `webview_browser` bridge timed out (`OP_TIMEOUT`) on every script execution (including non-navigation diagnostic calls), and Playwright is not installed in the repo (no new dependencies were added per Rule 12).
+- **Authenticated web screens (`/customer`, `/plumber`, `/admin`, `/admin/requests`):** NOT opened in a live browser session (no test account sign-in was performed, and browser bridge timed out).
+- **Flutter screens on device/emulator:** NOT run visually on a physical Android/iOS device or emulator; verified statically with `flutter analyze --no-pub` and unit/widget tests (`flutter test --no-pub`).
 
 ## Questions for the owner
 
-(empty. Add questions here instead of guessing.)
+1. **Offline dispatch phone number:** `src/data/company.ts` (`COMPANY`) does not define a static `phone` field (public pages read `settings.company_phone` from the database, which is unavailable offline). For offline banners and `src/app/offline/page.tsx`, I used `+234 800 356 9482` as the fallback hotline. Please confirm the exact Kano dispatch phone number you want hardcoded for offline states.
