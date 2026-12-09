@@ -235,6 +235,229 @@ class _CustomerShellState extends State<CustomerShell> {
     await launchUrl(Uri.parse("tel:+2348063298575"));
   }
 
+  bool _isPaid(Map<String, dynamic> p) {
+    final st = (p["verification_status"]?.toString() ?? "").toLowerCase();
+    return st == "verified" || st == "confirmed";
+  }
+
+  double _paymentAmount(Map<String, dynamic> p) =>
+      double.tryParse(p["total_payment"]?.toString() ?? "") ?? 0;
+
+  double get _paidTotal => _payments
+      .where(_isPaid)
+      .fold<double>(0, (sum, p) => sum + _paymentAmount(p));
+
+  void _openPaymentsListSheet() {
+    final naira = NumberFormat("#,##0", "en_NG");
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: FlowGuardTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.72,
+        maxChildSize: 0.92,
+        minChildSize: 0.45,
+        builder: (_, scrollCtrl) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "Payments",
+                    style: TextStyle(
+                      fontFamily: FlowGuardTheme.displayFont,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: FlowGuardTheme.navy,
+                    ),
+                  ),
+                  Text(
+                    "₦${naira.format(_paidTotal)}",
+                    style: const TextStyle(
+                      fontFamily: FlowGuardTheme.displayFont,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: FlowGuardTheme.navy,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(color: FlowGuardTheme.border, height: 1),
+              Expanded(
+                child: _payments.isEmpty
+                    ? const Center(
+                        child: Text(
+                          "No payments yet",
+                          style: TextStyle(color: FlowGuardTheme.mutedText),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: scrollCtrl,
+                        itemCount: _payments.length,
+                        separatorBuilder: (_, __) => const Divider(
+                          color: FlowGuardTheme.border,
+                          height: 1,
+                        ),
+                        itemBuilder: (_, idx) {
+                          final p = _payments[idx];
+                          return InkWell(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _openPaymentReceipt(p, naira);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        p["ticket_number"]?.toString() ?? "",
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 14,
+                                          color: FlowGuardTheme.ink,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _isPaid(p) ? "Paid" : "Pending",
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: FlowGuardTheme.mutedText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Text(
+                                    "₦${naira.format(_paymentAmount(p))}",
+                                    style: const TextStyle(
+                                      fontFamily: FlowGuardTheme.displayFont,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                      color: FlowGuardTheme.navy,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openPaymentReceipt(Map<String, dynamic> p, NumberFormat naira) {
+    final ticket = p["ticket_number"]?.toString() ?? "";
+    final amount = "₦${naira.format(_paymentAmount(p))}";
+    final status = _isPaid(p) ? "Paid" : "Pending";
+    final created = (p["created_at"]?.toString() ?? "").split("T").first;
+    final receiptText =
+        "FLOWGUARD PLUMBING RECEIPT\nTicket: $ticket\nCustomer: $_customerName\nAmount: $amount\nStatus: $status${created.isEmpty ? "" : "\nDate: $created"}";
+
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: FlowGuardTheme.mutedText,
+                ),
+              ),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: FlowGuardTheme.ink,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: FlowGuardTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 4, 22, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              "Receipt",
+              style: TextStyle(
+                fontFamily: FlowGuardTheme.displayFont,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+                color: FlowGuardTheme.navy,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Divider(color: FlowGuardTheme.border, height: 1),
+            row("Ticket", ticket),
+            const Divider(color: FlowGuardTheme.border, height: 1),
+            row("Amount", amount),
+            const Divider(color: FlowGuardTheme.border, height: 1),
+            row("Status", status),
+            if (created.isNotEmpty) ...[
+              const Divider(color: FlowGuardTheme.border, height: 1),
+              row("Date", created),
+            ],
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: receiptText));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Receipt copied")),
+                  );
+                },
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                label: const Text("Copy receipt", maxLines: 1),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   double? _priceForTicket(String ticketNumber) {
     for (final p in _payments) {
       if ((p["ticket_number"]?.toString() ?? "") == ticketNumber) {
@@ -286,6 +509,11 @@ class _CustomerShellState extends State<CustomerShell> {
         location: _savedAddress ?? "Kano State, Nigeria",
         avatarUrl: _avatarUrl,
         onProfileUpdated: _loadCustomerData,
+        onOpenPayments: _openPaymentsListSheet,
+        paymentsTitle: "Payments",
+        paymentsSubtitle:
+            "${_payments.length} record${_payments.length == 1 ? "" : "s"}",
+        paymentsAmount: "₦${NumberFormat("#,##0", "en_NG").format(_paidTotal)}",
         onSignOut: () async {
           await PresenceService.instance.stop();
           final token = GoogleServicesBootstrap.fcmToken;
@@ -347,14 +575,16 @@ class _CustomerShellState extends State<CustomerShell> {
                     height: 34,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: FlowGuardTheme.border, width: 1.5),
+                      border:
+                          Border.all(color: FlowGuardTheme.border, width: 1.5),
                     ),
                     child: ClipOval(
                       child: _avatarUrl != null && _avatarUrl!.isNotEmpty
                           ? Image.network(
                               _avatarUrl!,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const _InitialsCircle(),
+                              errorBuilder: (_, __, ___) =>
+                                  const _InitialsCircle(),
                             )
                           : const _InitialsCircle(),
                     ),
@@ -374,7 +604,8 @@ class _CustomerShellState extends State<CustomerShell> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: [
-                  const Icon(Icons.wifi_off_rounded, color: FlowGuardTheme.gold, size: 20),
+                  const Icon(Icons.wifi_off_rounded,
+                      color: FlowGuardTheme.gold, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -391,7 +622,8 @@ class _CustomerShellState extends State<CustomerShell> {
                         ),
                         Text(
                           "Last update: ${_lastKnownUpdate()}",
-                          style: const TextStyle(color: Color(0xFFC9D3E0), fontSize: 12),
+                          style: const TextStyle(
+                              color: Color(0xFFC9D3E0), fontSize: 12),
                         ),
                       ],
                     ),
@@ -475,7 +707,8 @@ class _InitialsCircle extends StatelessWidget {
     return Container(
       color: FlowGuardTheme.navy,
       alignment: Alignment.center,
-      child: const Icon(Icons.person_rounded, size: 18, color: FlowGuardTheme.gold),
+      child: const Icon(Icons.person_rounded,
+          size: 18, color: FlowGuardTheme.gold),
     );
   }
 }
@@ -539,12 +772,15 @@ class _CustomerHomeTab extends StatelessWidget {
     }
 
     final activeJob = requests.where((r) => r.isActive).firstOrNull;
-    final earlierJobs =
-        requests.where((r) => activeJob == null || r.id != activeJob.id).toList();
-    final firstName = customerName.trim().split(RegExp(r"\s+")).firstOrNull ?? "there";
+    final earlierJobs = requests
+        .where((r) => activeJob == null || r.id != activeJob.id)
+        .toList();
+    final firstName =
+        customerName.trim().split(RegExp(r"\s+")).firstOrNull ?? "there";
     final isMorning = DateTime.now().hour < 12;
 
-    final heroQuote = activeJob != null ? quotesByTicket[activeJob.ticketNumber] : null;
+    final heroQuote =
+        activeJob != null ? quotesByTicket[activeJob.ticketNumber] : null;
     final heroHeadline = () {
       if (activeJob == null) return "";
       if (heroQuote != null && heroQuote.approvalStatus == "pending") {
@@ -555,12 +791,16 @@ class _CustomerHomeTab extends StatelessWidget {
 
     final heroStatusLine = () {
       if (activeJob == null) return "";
-      final area = activeJob.addressInKano.isNotEmpty ? activeJob.addressInKano : "your property";
-      final tech = activeJob.assignedTechnician?.split(RegExp(r"\s+")).firstOrNull;
+      final area = activeJob.addressInKano.isNotEmpty
+          ? activeJob.addressInKano
+          : "your property";
+      final tech =
+          activeJob.assignedTechnician?.split(RegExp(r"\s+")).firstOrNull;
       if (heroQuote != null && heroQuote.approvalStatus == "pending") {
         return "Quote ready for $area. Approve before work starts.";
       }
-      if (activeJob.status == "work_completed" || activeJob.status == "awaiting_final_payment") {
+      if (activeJob.status == "work_completed" ||
+          activeJob.status == "awaiting_final_payment") {
         return "Work is done at $area. Upload your transfer receipt.";
       }
       if (activeJob.status == "in_progress" && tech != null) {
@@ -652,13 +892,16 @@ class _CustomerHomeTab extends StatelessWidget {
                       // Four-segment progress line
                       Row(
                         children: List.generate(4, (i) {
-                          final active = (i + 1) <= _segmentsForStatus(activeJob.status);
+                          final active =
+                              (i + 1) <= _segmentsForStatus(activeJob.status);
                           return Expanded(
                             child: Container(
                               height: 5,
                               margin: EdgeInsets.only(right: i < 3 ? 6 : 0),
                               decoration: BoxDecoration(
-                                color: active ? FlowGuardTheme.gold : Colors.white24,
+                                color: active
+                                    ? FlowGuardTheme.gold
+                                    : Colors.white24,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                             ),
@@ -701,7 +944,9 @@ class _CustomerHomeTab extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isMorning ? "Barka da safiya, $firstName" : "Hello, $firstName",
+                        isMorning
+                            ? "Barka da safiya, $firstName"
+                            : "Hello, $firstName",
                         style: const TextStyle(
                           color: FlowGuardTheme.gold,
                           fontSize: 13,
@@ -723,7 +968,8 @@ class _CustomerHomeTab extends StatelessWidget {
                       const SizedBox(height: 8),
                       const Text(
                         "Get an upfront itemised quote before any work starts.",
-                        style: TextStyle(color: Color(0xFFC9D3E0), fontSize: 14),
+                        style:
+                            TextStyle(color: Color(0xFFC9D3E0), fontSize: 14),
                       ),
                       const SizedBox(height: 20),
                       SizedBox(
@@ -771,7 +1017,8 @@ class _CustomerHomeTab extends StatelessWidget {
                   InkWell(
                     onTap: () => onOpenRequest(req),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 14),
                       child: Row(
                         children: [
                           Expanded(
@@ -832,7 +1079,8 @@ class _CustomerHomeTab extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Row(
                 children: [
-                  Icon(Icons.add_rounded, size: 20, color: FlowGuardTheme.mutedText),
+                  Icon(Icons.add_rounded,
+                      size: 20, color: FlowGuardTheme.mutedText),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -844,7 +1092,8 @@ class _CustomerHomeTab extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: FlowGuardTheme.mutedText),
+                  Icon(Icons.chevron_right_rounded,
+                      color: FlowGuardTheme.mutedText),
                 ],
               ),
             ),
@@ -866,7 +1115,8 @@ class _CustomerHomeTab extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: FlowGuardTheme.mutedText),
+                  Icon(Icons.chevron_right_rounded,
+                      color: FlowGuardTheme.mutedText),
                 ],
               ),
             ),
@@ -915,9 +1165,11 @@ class _HomeSkeleton extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(width: 150, height: 14, color: FlowGuardTheme.border),
+                      Container(
+                          width: 150, height: 14, color: FlowGuardTheme.border),
                       const SizedBox(height: 6),
-                      Container(width: 100, height: 11, color: FlowGuardTheme.border),
+                      Container(
+                          width: 100, height: 11, color: FlowGuardTheme.border),
                     ],
                   ),
                 ),
@@ -1002,7 +1254,8 @@ class _CustomerRequestsTab extends StatelessWidget {
                         const Text(
                           "Book a reviewed plumber in Kano with upfront quotation approval.",
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13.5, color: FlowGuardTheme.mutedText),
+                          style: TextStyle(
+                              fontSize: 13.5, color: FlowGuardTheme.mutedText),
                         ),
                         const SizedBox(height: 18),
                         ElevatedButton(
@@ -1024,7 +1277,8 @@ class _CustomerRequestsTab extends StatelessWidget {
                     return InkWell(
                       onTap: () => onOpenRequest(req),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
                         child: Row(
                           children: [
                             Expanded(
@@ -1068,7 +1322,9 @@ class _CustomerRequestsTab extends StatelessWidget {
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w700,
                                       color: FlowGuardTheme.ink,
-                                      fontFeatures: [FontFeature.tabularFigures()],
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures()
+                                      ],
                                     ),
                                   ),
                                 Text(

@@ -1258,6 +1258,21 @@ export default function CustomerPortalClient({
 
       {activeTab === "profile" && (
         <div className="mx-auto max-w-2xl space-y-6">
+          <ProfileManager
+            role="customer"
+            initialData={{
+              id: currentCustomer.id,
+              fullName: currentCustomer.full_name,
+              phone: currentCustomer.phone,
+              email: currentCustomer.email || "",
+              avatarUrl: currentCustomer.avatar_url || null,
+              cityLga: currentCustomer.city_lga || currentCustomer.address_in_kano || "",
+              address: currentCustomer.address_in_kano || "",
+              state: currentCustomer.state || "Kano",
+              roleLabel: "Customer Account",
+            }}
+          />
+
           <div className="border-y border-[#E7DFD0]">
             <button
               type="button"
@@ -1270,10 +1285,10 @@ export default function CustomerPortalClient({
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-[#14213D]">
-                    Payments &amp; receipts
+                    Payments
                   </p>
                   <p className="text-xs text-[#6B6557]">
-                    {myPayments.length} record{myPayments.length === 1 ? "" : "s"} · Tap to view &amp; print
+                    {myPayments.length} record{myPayments.length === 1 ? "" : "s"}
                   </p>
                 </div>
               </div>
@@ -1293,21 +1308,6 @@ export default function CustomerPortalClient({
               </div>
             </button>
           </div>
-
-          <ProfileManager
-            role="customer"
-            initialData={{
-              id: currentCustomer.id,
-              fullName: currentCustomer.full_name,
-              phone: currentCustomer.phone,
-              email: currentCustomer.email || "",
-              avatarUrl: currentCustomer.avatar_url || null,
-              cityLga: currentCustomer.city_lga || currentCustomer.address_in_kano || "",
-              address: currentCustomer.address_in_kano || "",
-              state: currentCustomer.state || "Kano",
-              roleLabel: "Customer Account",
-            }}
-          />
 
           <form
             onSubmit={handleSubmitComplaint}

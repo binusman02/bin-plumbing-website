@@ -233,8 +233,7 @@ class _PlumberShellState extends State<PlumberShell> {
     try {
       await SupabaseConfig.client
           .from("plumbers")
-          .update({"is_available": next})
-          .eq("id", _plumberId!);
+          .update({"is_available": next}).eq("id", _plumberId!);
       if (!next) {
         await FlowGuardApiClient.stopLiveLocation().catchError((_) {});
       }
@@ -273,7 +272,8 @@ class _PlumberShellState extends State<PlumberShell> {
       setState(() => _tabIndex = 3);
       return;
     }
-    final matchingJob = _jobs.where((j) => link.contains(j.ticketNumber)).firstOrNull;
+    final matchingJob =
+        _jobs.where((j) => link.contains(j.ticketNumber)).firstOrNull;
     if (matchingJob != null) {
       _openJobDetail(matchingJob);
       return;
@@ -540,7 +540,8 @@ class _PlumberShellState extends State<PlumberShell> {
               (r["approved"] == true) &&
               (r["created_at"]?.toString().startsWith(todayPrefix) ?? false),
         )
-        .fold<double>(0, (sum, r) => sum + ((r["amount"] as num?)?.toDouble() ?? 0));
+        .fold<double>(
+            0, (sum, r) => sum + ((r["amount"] as num?)?.toDouble() ?? 0));
     final isMorning = DateTime.now().hour < 12;
 
     final filteredJobs = _jobs.where((j) {
@@ -614,7 +615,8 @@ class _PlumberShellState extends State<PlumberShell> {
                               onTap: _toggleDuty,
                               borderRadius: BorderRadius.circular(999),
                               child: Container(
-                                constraints: const BoxConstraints(minHeight: 44),
+                                constraints:
+                                    const BoxConstraints(minHeight: 44),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 10,
@@ -722,7 +724,8 @@ class _PlumberShellState extends State<PlumberShell> {
                                     height: 48,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Colors.white.withValues(alpha: 0.14),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.14),
                                     ),
                                     child: const Icon(
                                       Icons.phone_outlined,
@@ -839,7 +842,9 @@ class _PlumberShellState extends State<PlumberShell> {
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -0.4,
                                     color: FlowGuardTheme.navy,
-                                    fontFeatures: [FontFeature.tabularFigures()],
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures()
+                                    ],
                                   ),
                                 ),
                               ],
@@ -870,7 +875,8 @@ class _PlumberShellState extends State<PlumberShell> {
                                       TextSpan(
                                         text: "$completedCount",
                                         style: const TextStyle(
-                                          fontFamily: FlowGuardTheme.displayFont,
+                                          fontFamily:
+                                              FlowGuardTheme.displayFont,
                                           fontSize: 22,
                                           fontWeight: FontWeight.w700,
                                           letterSpacing: -0.4,
@@ -1023,102 +1029,28 @@ class _PlumberShellState extends State<PlumberShell> {
         senderId: _plumberId ?? "",
       ),
 
-      // 4. ME TAB (Profile + Payouts button)
+      // 4. ME TAB: profile first, payouts right under it
       RefreshIndicator(
         onRefresh: _loadPlumberData,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 32),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              child: Column(
-                children: [
-                  const Divider(color: FlowGuardTheme.border, height: 1),
-                  InkWell(
-                    onTap: () => _openPayoutsListSheet(naira),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: FlowGuardTheme.navy.withValues(alpha: 0.08),
-                            ),
-                            child: const Icon(
-                              Icons.receipt_long_outlined,
-                              size: 20,
-                              color: FlowGuardTheme.navy,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  "Payouts & receipts",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 15,
-                                    color: FlowGuardTheme.ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  "${_earningsLedger.length} records · Tap to view & print",
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: FlowGuardTheme.mutedText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            "₦${naira.format(_verifiedEarnings)}",
-                            style: const TextStyle(
-                              fontFamily: FlowGuardTheme.displayFont,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                              color: FlowGuardTheme.navy,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: FlowGuardTheme.mutedText,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const Divider(color: FlowGuardTheme.border, height: 1),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 580,
-              child: FlowGuardProfileView(
-                role: "plumber",
-                fullName: _plumberName,
-                phone: _plumberPhone ?? "",
-                email: widget.user.email ?? "",
-                location: _address ?? "Kano State, Nigeria",
-                avatarUrl: _avatarUrl,
-                isVerifiedTechnician: _verificationStatus == "approved",
-                rating: _rating,
-                bankName: _bankName,
-                accountNumber: _accountNumber,
-                accountName: _accountName,
-                onProfileUpdated: _loadPlumberData,
-                onSignOut: _signOut,
-              ),
-            ),
-          ],
+        child: FlowGuardProfileView(
+          role: "plumber",
+          fullName: _plumberName,
+          phone: _plumberPhone ?? "",
+          email: widget.user.email ?? "",
+          location: _address ?? "Kano State, Nigeria",
+          avatarUrl: _avatarUrl,
+          isVerifiedTechnician: _verificationStatus == "approved",
+          rating: _rating,
+          bankName: _bankName,
+          accountNumber: _accountNumber,
+          accountName: _accountName,
+          onProfileUpdated: _loadPlumberData,
+          onOpenPayments: () => _openPayoutsListSheet(naira),
+          paymentsTitle: "Payouts",
+          paymentsSubtitle:
+              "${_earningsLedger.length} record${_earningsLedger.length == 1 ? "" : "s"}",
+          paymentsAmount: "₦${naira.format(_verifiedEarnings)}",
+          onSignOut: _signOut,
         ),
       ),
     ];
@@ -1128,8 +1060,7 @@ class _PlumberShellState extends State<PlumberShell> {
       appBar: AppBar(
         backgroundColor:
             _tabIndex == 0 ? FlowGuardTheme.navy : FlowGuardTheme.surface,
-        foregroundColor:
-            _tabIndex == 0 ? Colors.white : FlowGuardTheme.navy,
+        foregroundColor: _tabIndex == 0 ? Colors.white : FlowGuardTheme.navy,
         elevation: 0,
         titleSpacing: 20,
         title: Text(

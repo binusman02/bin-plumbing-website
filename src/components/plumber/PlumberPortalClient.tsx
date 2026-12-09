@@ -1349,31 +1349,6 @@ export default function PlumberPortalClient({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowPaymentsDrawer(true)}
-              className="flex min-h-[68px] w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A]/8 text-[#0B1F3A]">
-                  <Receipt className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-[#14213D]">
-                    Payouts &amp; receipts
-                  </p>
-                  <p className="text-xs text-[#6B6557]">
-                    {myPayments.length} record{myPayments.length === 1 ? "" : "s"} · Tap to view &amp; print
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <span className="font-heading text-base font-bold tabular-nums text-[#0B1F3A]">
-                  {formatNGN(verifiedEarnings)}
-                </span>
-                <ChevronRight className="h-4 w-4 text-[#6B6557]" />
-              </div>
-            </button>
           </div>
 
           <ProfileManager
@@ -1394,6 +1369,34 @@ export default function PlumberPortalClient({
               roleLabel: "Verified Plumber",
             }}
           />
+
+          <div className="border-y border-[#E7DFD0]">
+          <button
+            type="button"
+            onClick={() => setShowPaymentsDrawer(true)}
+            className="flex min-h-[68px] w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A]/8 text-[#0B1F3A]">
+                <Receipt className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#14213D]">
+                  Payouts
+                </p>
+                <p className="text-xs text-[#6B6557]">
+                  {myPayments.length} record{myPayments.length === 1 ? "" : "s"}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="font-heading text-base font-bold tabular-nums text-[#0B1F3A]">
+                {formatNGN(verifiedEarnings)}
+              </span>
+              <ChevronRight className="h-4 w-4 text-[#6B6557]" />
+            </div>
+          </button>
+          </div>
         </div>
       )}
 

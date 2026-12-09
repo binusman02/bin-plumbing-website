@@ -21,6 +21,12 @@ class FlowGuardProfileView extends StatelessWidget {
   final VoidCallback onProfileUpdated;
   final VoidCallback onSignOut;
 
+  /// Payments row shown right under the profile (null hides it).
+  final VoidCallback? onOpenPayments;
+  final String paymentsTitle;
+  final String? paymentsSubtitle;
+  final String? paymentsAmount;
+
   const FlowGuardProfileView({
     super.key,
     required this.role,
@@ -36,6 +42,10 @@ class FlowGuardProfileView extends StatelessWidget {
     this.accountName,
     required this.onProfileUpdated,
     required this.onSignOut,
+    this.onOpenPayments,
+    this.paymentsTitle = "Payments",
+    this.paymentsSubtitle,
+    this.paymentsAmount,
   });
 
   Future<void> _pickAndUploadPhoto(BuildContext context) async {
@@ -133,233 +143,219 @@ class FlowGuardProfileView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final roleLine = role == "plumber"
+        ? "${isVerifiedTechnician ? "Verified plumber" : "Plumber"} · ${rating.toStringAsFixed(1)}"
+        : "Customer";
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
       children: [
-        // Top Profile Card
-        Container(
-          padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: FlowGuardTheme.border),
-          ),
-          child: Column(
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: FlowGuardTheme.gold, width: 3),
-                    ),
-                    child: ClipOval(
-                      child: avatarUrl != null && avatarUrl!.isNotEmpty
-                          ? Image.network(
+        Center(
+          child: GestureDetector(
+            onTap: () => _pickAndUploadPhoto(context),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: FlowGuardTheme.gold, width: 3),
+                  ),
+                  child: ClipOval(
+                    child: avatarUrl != null && avatarUrl!.isNotEmpty
+                        ? Image.network(
+                            FlowGuardApiClient.authenticatedFileUrl(avatarUrl!),
+                            headers: FlowGuardApiClient.fileAuthHeaders(
                               FlowGuardApiClient.authenticatedFileUrl(
                                 avatarUrl!,
                               ),
-                              headers: FlowGuardApiClient.fileAuthHeaders(
-                                FlowGuardApiClient.authenticatedFileUrl(
-                                  avatarUrl!,
-                                ),
-                              ),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Image.asset(
-                                "assets/images/flowguard-icon.jpg",
-                                fit: BoxFit.cover,
-                              ),
-                            )
-                          : Image.asset(
+                            ),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Image.asset(
                               "assets/images/flowguard-icon.jpg",
                               fit: BoxFit.cover,
                             ),
-                    ),
-                  ),
-                  if (role == "plumber" && isVerifiedTechnician)
-                    Positioned(
-                      bottom: 0,
-                      right: -2,
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                fullName,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: FlowGuardTheme.navy,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                role == "plumber" ? "Verified Technician" : "Customer Account",
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: FlowGuardTheme.mutedText,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 11,
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => EditProfilePage(
-                              role: role,
-                              fullName: fullName,
-                              phone: phone,
-                              email: email,
-                              location: location,
-                              bankName: bankName,
-                              accountNumber: accountNumber,
-                              accountName: accountName,
-                              onSaved: onProfileUpdated,
-                            ),
+                          )
+                        : Image.asset(
+                            "assets/images/flowguard-icon.jpg",
+                            fit: BoxFit.cover,
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: const Text(
-                        "Edit Profile",
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13),
-                      ),
-                    ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: FlowGuardTheme.navy,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 11,
-                        ),
-                      ),
-                      onPressed: () => _pickAndUploadPhoto(context),
-                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                      label: const Text(
-                        "Change Photo",
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 14),
-
-        // Personal Information Card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: FlowGuardTheme.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                "Personal Information",
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: FlowGuardTheme.navy,
                 ),
-              ),
-              const SizedBox(height: 12),
-              _infoRow(
-                Icons.phone_outlined,
-                phone.isNotEmpty ? phone : "Not set",
-              ),
-              const SizedBox(height: 10),
-              _infoRow(
-                Icons.email_outlined,
-                email.isNotEmpty ? email : "Not set",
-              ),
-              const SizedBox(height: 10),
-              _infoRow(
-                Icons.location_on_outlined,
-                location.isNotEmpty ? location : "Kano State, Nigeria",
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Feedback & Rating (Opens dedicated page with Back button!)
-        _navTile(
-          icon: Icons.star_outline_rounded,
-          title: "Feedback & Rating",
-          onTap: () => _openFeedbackAndRating(context),
-        ),
-        const SizedBox(height: 8),
-
-        // Get Support
-        _navTile(
-          icon: Icons.headset_mic_outlined,
-          title: "Get Support",
-          onTap: () => _openGetSupportSheet(context),
-        ),
-        const SizedBox(height: 8),
-
-        // About Us
-        _navTile(
-          icon: Icons.info_outline_rounded,
-          title: "About Us",
-          onTap: () => _openAbout(context),
-        ),
-
-        const SizedBox(height: 22),
-
-        // Centered Sign Out Button
-        Center(
-          child: SizedBox(
-            width: 190,
-            child: OutlinedButton.icon(
-              onPressed: onSignOut,
-              icon: const Icon(Icons.logout_rounded, size: 18),
-              label: const Text("Sign Out", maxLines: 1),
+                Positioned(
+                  bottom: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: FlowGuardTheme.ink,
+                      shape: BoxShape.circle,
+                      border:
+                          Border.all(color: FlowGuardTheme.surface, width: 2),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_outlined,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+        const SizedBox(height: 14),
+        Text(
+          fullName,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: FlowGuardTheme.displayFont,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            color: FlowGuardTheme.ink,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          roleLine,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, color: FlowGuardTheme.mutedText),
+        ),
+        if (phone.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              phone,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: FlowGuardTheme.mutedText,
+              ),
+            ),
+          ),
+        const SizedBox(height: 22),
+        const Divider(color: FlowGuardTheme.border, height: 1),
+        // Payments sit directly under the profile, as the first row.
+        if (onOpenPayments != null)
+          _flatRow(
+            icon: Icons.receipt_long_outlined,
+            title: paymentsTitle,
+            subtitle: paymentsSubtitle,
+            trailing: paymentsAmount,
+            onTap: onOpenPayments!,
+          ),
+        _flatRow(
+          icon: Icons.edit_outlined,
+          title: "Edit profile",
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => EditProfilePage(
+                  role: role,
+                  fullName: fullName,
+                  phone: phone,
+                  email: email,
+                  location: location,
+                  bankName: bankName,
+                  accountNumber: accountNumber,
+                  accountName: accountName,
+                  onSaved: onProfileUpdated,
+                ),
+              ),
+            );
+          },
+        ),
+        _flatRow(
+          icon: Icons.star_outline_rounded,
+          title: "Feedback",
+          onTap: () => _openFeedbackAndRating(context),
+        ),
+        _flatRow(
+          icon: Icons.headset_mic_outlined,
+          title: "Support",
+          onTap: () => _openGetSupportSheet(context),
+        ),
+        _flatRow(
+          icon: Icons.info_outline_rounded,
+          title: "About",
+          onTap: () => _openAbout(context),
+        ),
+        const SizedBox(height: 20),
+        Center(
+          child: TextButton.icon(
+            onPressed: onSignOut,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text("Sign out"),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _flatRow({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    String? subtitle,
+    String? trailing,
+  }) {
+    return Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 15),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: FlowGuardTheme.ink),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: FlowGuardTheme.ink,
+                        ),
+                      ),
+                      if (subtitle != null && subtitle.isNotEmpty)
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: FlowGuardTheme.mutedText,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (trailing != null && trailing.isNotEmpty) ...[
+                  Text(
+                    trailing,
+                    style: const TextStyle(
+                      fontFamily: FlowGuardTheme.displayFont,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: FlowGuardTheme.navy,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: FlowGuardTheme.mutedText,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Divider(color: FlowGuardTheme.border, height: 1),
       ],
     );
   }
@@ -502,63 +498,6 @@ class FlowGuardProfileView extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _infoRow(IconData icon, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: FlowGuardTheme.navy),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: FlowGuardTheme.navy,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _navTile({
-    required IconData icon,
-    required String title,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: FlowGuardTheme.border),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: FlowGuardTheme.navy),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: FlowGuardTheme.navy,
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: FlowGuardTheme.mutedText,
-            ),
-          ],
         ),
       ),
     );
@@ -938,7 +877,8 @@ class _CustomerRateCompanyPageState extends State<CustomerRateCompanyPage> {
   Future<void> _submit() async {
     if (_commentCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please write a short review or feedback.")),
+        const SnackBar(
+            content: Text("Please write a short review or feedback.")),
       );
       return;
     }
