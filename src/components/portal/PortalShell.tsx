@@ -569,7 +569,11 @@ export function PortalShell({
         aria-label="Mobile Navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E7DFD0] bg-[#FBF7F0] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <div className="grid h-16 grid-cols-5 items-center px-1">
+        <div
+          className={`grid h-16 items-center px-1 ${
+            bottomNavItems.length <= 4 ? "grid-cols-4" : "grid-cols-5"
+          }`}
+        >
           {bottomNavItems.slice(0, 5).map((item) => {
             const Icon = item.icon;
             const isMore = item.id === "more";
