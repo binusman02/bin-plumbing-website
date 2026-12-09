@@ -24,6 +24,12 @@ class PresenceService with WidgetsBindingObserver {
       ValueNotifier<Map<String, String>>({});
   final Map<String, Timer> _typingExpiry = {};
 
+  /// Latest "someone received/read a message" signal from the realtime channel.
+  /// `n` changes on every event so listeners always fire.
+  final ValueNotifier<Map<String, dynamic>?> receiptEvent =
+      ValueNotifier<Map<String, dynamic>?>(null);
+  int _receiptCounter = 0;
+
   RealtimeChannel? _channel;
   Timer? _heartbeatTimer;
   String? _role;
@@ -77,6 +83,14 @@ class PresenceService with WidgetsBindingObserver {
         ..onPresenceJoin((_) => _syncState())
         ..onPresenceLeave((_) => _syncState())
         ..onBroadcast(event: "typing", callback: _onTypingBroadcast)
+        ..onBroadcast(
+          event: "messages_read",
+          callback: (p) => _onReceiptBroadcast(p, "read"),
+        )
+        ..onBroadcast(
+          event: "messages_delivered",
+          callback: (p) => _onReceiptBroadcast(p, "delivered"),
+        )
         ..subscribe((status, [_]) {
           final isSub = status == RealtimeSubscribeStatus.subscribed;
           _subscribed = isSub;
@@ -95,6 +109,24 @@ class PresenceService with WidgetsBindingObserver {
         _trackOnline();
       }
     });
+  }
+
+  void _onReceiptBroadcast(Map<String, dynamic> raw, String status) {
+    try {
+      final data = raw["payload"] is Map
+          ? Map<String, dynamic>.from(raw["payload"] as Map)
+          : raw;
+      final ticket = (data["ticketNumber"] ?? "").toString();
+      final viewerRole = (data["viewerRole"] ?? "").toString();
+      if (ticket.isEmpty || viewerRole.isEmpty || viewerRole == _role) return;
+      receiptEvent.value = {
+        "n": ++_receiptCounter,
+        "status": status,
+        "ticketNumber": ticket,
+        "viewerRole": viewerRole,
+        "messageId": data["messageId"]?.toString(),
+      };
+    } catch (_) {}
   }
 
   void _onTypingBroadcast(Map<String, dynamic> raw) {

@@ -607,6 +607,28 @@ class FlowGuardApiClient {
     return null;
   }
 
+  /// Fetch ONE message (used when a realtime insert arrives) and stamp it
+  /// delivered or read for this person, so the sender's ticks change at once.
+  static Future<Map<String, dynamic>?> fetchSingleChatMessage({
+    required String id,
+    required String role,
+    required String seen,
+  }) async {
+    final uri = Uri.parse(
+      "${SupabaseConfig.webBaseUrl}/api/chat/message?id=${Uri.encodeComponent(id)}&role=$role&seen=$seen",
+    );
+    final res = await http
+        .get(uri, headers: _authHeaders())
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map && decoded["message"] is Map) {
+        return Map<String, dynamic>.from(decoded["message"] as Map);
+      }
+    }
+    return null;
+  }
+
   static Future<Map<String, dynamic>> sendChatMessage({
     required String ticketNumber,
     required String message,
@@ -615,6 +637,7 @@ class FlowGuardApiClient {
     Map<String, dynamic>? attachment,
     bool isInternal = false,
     String? replyToId,
+    String? clientMessageId,
   }) async {
     final uri = Uri.parse("${SupabaseConfig.webBaseUrl}/api/chat/message");
     final res = await http
@@ -630,6 +653,7 @@ class FlowGuardApiClient {
             "isInternal": isInternal,
             if (replyToId != null && replyToId.isNotEmpty)
               "replyToId": replyToId,
+            if (clientMessageId != null) "clientMessageId": clientMessageId,
           }),
         )
         .timeout(const Duration(seconds: 15));

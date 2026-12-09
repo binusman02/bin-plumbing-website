@@ -19,9 +19,9 @@ export interface RealtimeHubOptions {
   isAvailable?: boolean;
   enabled?: boolean;
   onMessage?: (msg: JobMessage) => void;
-  onMessageSignal?: (data: { ticketNumber: string }) => void;
-  onRead?: (data: { ticketNumber: string; viewerRole: "admin" | "plumber" | "customer" }) => void;
-  onDelivered?: (data: { ticketNumber: string; viewerRole: "admin" | "plumber" | "customer" }) => void;
+  onMessageSignal?: (data: { ticketNumber: string; messageId?: string }) => void;
+  onRead?: (data: { ticketNumber: string; viewerRole: "admin" | "plumber" | "customer"; messageId?: string }) => void;
+  onDelivered?: (data: { ticketNumber: string; viewerRole: "admin" | "plumber" | "customer"; messageId?: string }) => void;
   onTyping?: (data: { ticketNumber: string; senderRole: "admin" | "plumber" | "customer"; senderName: string; isTyping: boolean }) => void;
   onMessageDeleted?: (data: { messageId: string; mode: "for_me" | "for_everyone" }) => void;
   onAvailability?: (data: { plumberId: string; isAvailable: boolean }) => void;
@@ -138,8 +138,9 @@ function getSharedChannel(): RealtimeChannel | null {
         }
         if (payload?.ticketNumber) {
           const ticketNumber = String(payload.ticketNumber);
+          const messageId = typeof payload.messageId === "string" ? payload.messageId : undefined;
           for (const listener of hubListeners) {
-            listener.current.onMessageSignal?.({ ticketNumber });
+            listener.current.onMessageSignal?.({ ticketNumber, messageId });
           }
         }
       })
@@ -148,6 +149,7 @@ function getSharedChannel(): RealtimeChannel | null {
           const data = {
             ticketNumber: String(payload.ticketNumber),
             viewerRole: payload.viewerRole as "admin" | "plumber" | "customer",
+            messageId: typeof payload.messageId === "string" ? payload.messageId : undefined,
           };
           for (const listener of hubListeners) {
             listener.current.onRead?.(data);
@@ -184,6 +186,7 @@ function getSharedChannel(): RealtimeChannel | null {
           const data = {
             ticketNumber: String(payload.ticketNumber),
             viewerRole: payload.viewerRole as "admin" | "plumber" | "customer",
+            messageId: typeof payload.messageId === "string" ? payload.messageId : undefined,
           };
           for (const listener of hubListeners) {
             listener.current.onDelivered?.(data);

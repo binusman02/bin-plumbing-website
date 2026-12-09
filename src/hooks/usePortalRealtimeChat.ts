@@ -61,15 +61,52 @@ export function usePortalRealtimeChat({
     [ticketSet, role, filterIncomingMessage, setMessages]
   );
 
+  // Fast path: fetch only the one new message, stamp it delivered (or read when this
+  // person is looking at that chat), and let the sender know straight away.
+  const ingestIncoming = (ticket: string, messageId: string) => {
+    const looking =
+      isMessagesTabActive &&
+      activeTicket === ticket &&
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible";
+    fetch(
+      `/api/chat/message?id=${encodeURIComponent(messageId)}&role=${role}&seen=${looking ? "read" : "delivered"}`,
+      { cache: "no-store" }
+    )
+      .then(async (res) => {
+        if (!res.ok) throw new Error("fetch failed");
+        const data = (await res.json()) as { message?: JobMessage };
+        const msg = data.message;
+        if (!msg || msg.sender_role === role) return;
+        if (filterIncomingMessage && !filterIncomingMessage(msg)) return;
+        setMessages((prev) =>
+          prev.some((m) => m.id === msg.id)
+            ? prev.map((m) => (m.id === msg.id ? msg : m))
+            : [...prev, msg]
+        );
+        broadcastRealtimeEvent(looking ? "messages_read" : "messages_delivered", {
+          ticketNumber: ticket,
+          viewerRole: role,
+          messageId: msg.id,
+        });
+      })
+      .catch(() => {
+        void syncTicketMessages(ticket);
+      });
+  };
+
   useRealtimeHub({
     role,
     userId: userId || undefined,
     isAvailable,
     enabled: Boolean(userId),
-    onMessageSignal: ({ ticketNumber }) => {
-      if (ticketNumber && ticketSet.has(ticketNumber)) {
-        syncTicketMessages(ticketNumber);
+    onMessageSignal: ({ ticketNumber, messageId }) => {
+      if (!ticketNumber || !ticketSet.has(ticketNumber)) return;
+      if (messageId) {
+        ingestIncoming(ticketNumber, messageId);
+        return;
       }
+      syncTicketMessages(ticketNumber);
     },
     onMessage: (msg) => {
       if (!ticketSet.has(msg.ticket_number)) return;

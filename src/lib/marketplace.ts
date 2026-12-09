@@ -2988,6 +2988,89 @@ export async function markTicketMessagesReadForActor(params: {
   return updated;
 }
 
+/**
+ * Fast path for "a message just arrived": stamp ONE message as delivered (and read when
+ * the person is looking at the chat) for the person it was addressed to. Mirrors the
+ * rules of markTicketMessagesReadForActor, but touches a single message so it is quick.
+ */
+export async function markSingleMessageSeenForActor(params: {
+  row: Record<string, unknown>;
+  actorId: string;
+  actorRole: "admin" | "customer" | "plumber";
+  read: boolean;
+}): Promise<{ delivered_at: string | null; read_at: string | null }> {
+  const supabase = getServiceSupabase();
+  const nowIso = new Date().toISOString();
+  const m = params.row;
+  const messageId = String(m.id);
+  const result = {
+    delivered_at: m.delivered_at ? String(m.delivered_at) : null,
+    read_at: m.read_at ? String(m.read_at) : null,
+  };
+  if (String(m.sender_role) === params.actorRole) return result;
+  if (params.actorRole === "customer" && m.is_internal) return result;
+
+  const recipientId = params.actorRole === "admin" ? "admin" : params.actorId;
+
+  try {
+    // A realtime insert can arrive a moment before the receipt rows are written.
+    let receipts: { id: string; delivered_at: string | null; read_at: string | null }[] = [];
+    const maxAttempts = String(m.recipient_role || "") === params.actorRole ? 2 : 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const { data } = await supabase
+        .from("message_receipts")
+        .select("id, delivered_at, read_at")
+        .eq("message_id", messageId)
+        .eq("recipient_role", params.actorRole)
+        .eq("recipient_id", recipientId);
+      receipts = (data || []) as typeof receipts;
+      if (receipts.length > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    for (const r of receipts) {
+      const patch: Record<string, unknown> = {};
+      if (!r.delivered_at) patch.delivered_at = nowIso;
+      if (params.read && !r.read_at) {
+        patch.read_at = nowIso;
+        if (!r.delivered_at) patch.delivered_at = nowIso;
+      }
+      if (Object.keys(patch).length > 0) {
+        patch.updated_at = nowIso;
+        await supabase.from("message_receipts").update(patch).eq("id", r.id);
+      }
+    }
+  } catch {
+    // message_receipts not migrated: the legacy columns below still carry the ticks
+  }
+
+  const isIntended = String(m.recipient_role || "") === params.actorRole;
+  const readBy: string[] = Array.isArray(m.read_by) ? [...(m.read_by as string[])] : [];
+  const legacy: Record<string, unknown> = {};
+  if (isIntended && !m.delivered_at) {
+    legacy.delivered_at = nowIso;
+    result.delivered_at = nowIso;
+  }
+  if (params.read) {
+    if (!readBy.includes(params.actorRole)) {
+      readBy.push(params.actorRole);
+      legacy.read_by = readBy;
+    }
+    if (isIntended && !m.read_at) {
+      legacy.read_at = nowIso;
+      result.read_at = nowIso;
+      if (!m.delivered_at) {
+        legacy.delivered_at = nowIso;
+        result.delivered_at = nowIso;
+      }
+    }
+    if (params.actorRole === "admin" && m.admin_read === false) legacy.admin_read = true;
+  }
+  if (Object.keys(legacy).length > 0) {
+    await supabase.from("messages").update(legacy).eq("id", messageId);
+  }
+  return result;
+}
+
 export async function getMessagesForAuthorizedTicket(params: {
   ticketNumber: string;
   actorId: string;

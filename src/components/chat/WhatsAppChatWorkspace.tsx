@@ -550,11 +550,79 @@ export function WhatsAppChatWorkspace({
     };
   }, [selectedTicket, syncTicketMessages]);
 
+  // A new message arrived (signal only). Fetch just that one message, stamp it
+  // delivered, and read if the person is looking at the chat, then tell the sender.
+  // This is what makes the chat feel instant instead of reloading the whole thread.
+  const ingestIncoming = (ticket: string, messageId: string) => {
+    if (messagesRef.current.some((m) => m.id === messageId)) return;
+    const looking =
+      selectedTicket === ticket &&
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible";
+    fetch(
+      `/api/chat/message?id=${encodeURIComponent(messageId)}&role=${actorRole}&seen=${looking ? "read" : "delivered"}`,
+      { cache: "no-store" }
+    )
+      .then(async (res) => {
+        if (!res.ok) throw new Error("fetch failed");
+        const data = (await res.json()) as { message?: JobMessage };
+        const msg = data.message;
+        if (!msg) throw new Error("no message");
+        if (msg.sender_role === actorRole) return;
+        setMessages((prev) =>
+          prev.some((m) => m.id === msg.id)
+            ? prev.map((m) => (m.id === msg.id ? msg : m))
+            : [...prev, msg].sort((a, b) => a.created_at.localeCompare(b.created_at))
+        );
+        broadcastRealtimeEvent(looking ? "messages_read" : "messages_delivered", {
+          ticketNumber: ticket,
+          viewerRole: actorRole,
+          messageId: msg.id,
+        });
+        if (looking) window.dispatchEvent(new Event("notifications-refresh"));
+      })
+      .catch(() => {
+        void syncTicketMessages(ticket, true);
+      });
+  };
+
+  // The person a message was SENT TO has received/read it: flip our ticks right away.
+  // Only the addressed role counts, never someone else (an admin) opening the chat.
+  const applyRecipientReceipt = (
+    ticket: string,
+    viewerRole: "admin" | "plumber" | "customer",
+    status: "delivered" | "read",
+    messageId?: string
+  ) => {
+    const nowIso = new Date().toISOString();
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.ticket_number !== ticket || m.sender_role !== actorRole) return m;
+        if (m.id.startsWith("optimistic-")) return m;
+        if (m.recipient_role !== viewerRole) return m;
+        if (messageId && m.id !== messageId) return m;
+        if (m.receipt_status === "read" || (status === "delivered" && m.receipt_status === "delivered")) {
+          return m;
+        }
+        return {
+          ...m,
+          receipt_status: status,
+          delivered_at: m.delivered_at || nowIso,
+          ...(status === "read" ? { read_at: m.read_at || nowIso } : {}),
+        };
+      })
+    );
+  };
+
   useRealtimeHub({
     role: actorRole,
     userId: actorId,
-    onMessageSignal: ({ ticketNumber }) => {
+    onMessageSignal: ({ ticketNumber, messageId }) => {
       if (!ticketNumber) return;
+      if (messageId) {
+        ingestIncoming(ticketNumber, messageId);
+        return;
+      }
       syncTicketMessages(ticketNumber, true);
     },
     onMessage: (msg) => {
@@ -565,11 +633,16 @@ export function WhatsAppChatWorkspace({
     // Ticks are decided ONLY by the server (who the message was sent to, and whether
     // that person really received/opened it). A read/delivered signal just triggers a
     // fresh fetch; it must never flip ticks locally for whoever happened to open the chat.
-    onRead: ({ ticketNumber }) => {
-      if (ticketNumber) syncTicketMessages(ticketNumber, true);
+    onRead: ({ ticketNumber, viewerRole, messageId }) => {
+      if (!ticketNumber) return;
+      applyRecipientReceipt(ticketNumber, viewerRole, "read", messageId);
+      // Confirm with the server only when the signal was not about one message.
+      if (!messageId) syncTicketMessages(ticketNumber, true);
     },
-    onDelivered: ({ ticketNumber }) => {
-      if (ticketNumber) syncTicketMessages(ticketNumber, true);
+    onDelivered: ({ ticketNumber, viewerRole, messageId }) => {
+      if (!ticketNumber) return;
+      applyRecipientReceipt(ticketNumber, viewerRole, "delivered", messageId);
+      if (!messageId) syncTicketMessages(ticketNumber, true);
     },
     onTyping: (data) => {
       if (data.senderRole === actorRole) return;
@@ -1077,7 +1150,7 @@ export function WhatsAppChatWorkspace({
           return next;
         });
         // Signal only: the message text is never pushed over the shared public channel.
-        broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket });
+        broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket, messageId: sentMsg.id });
         broadcastRealtimeEvent("notification_sync", {});
         if (actorRole === "customer" && !isInternal) {
           // The support reply is generated after the send; pick it up when it lands.
@@ -1258,7 +1331,7 @@ export function WhatsAppChatWorkspace({
               ? prev.filter((m) => m.id !== optimisticId)
               : prev.map((m) => (m.id === optimisticId ? sentMsg : m))
           );
-          broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket });
+          broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket, messageId: sentMsg.id });
           broadcastRealtimeEvent("notification_sync", {});
         } else {
           markSendFailed(optimisticId, { id: optimisticId, ticket: targetTicket, text: "", file, isInternal, replyId, label: `Voice Note (${durationSec}s)` });

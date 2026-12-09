@@ -715,6 +715,7 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
     });
     _loadMessages();
     _subscribeRealtime();
+    PresenceService.instance.receiptEvent.addListener(_onReceiptEvent);
     _pollTimer = Timer.periodic(
       const Duration(seconds: 20),
       (_) => _loadMessages(quiet: true),
@@ -726,6 +727,7 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
     _pollTimer?.cancel();
     _rtDebounce?.cancel();
     _typingStopTimer?.cancel();
+    PresenceService.instance.receiptEvent.removeListener(_onReceiptEvent);
     PresenceService.instance.sendTyping(
       ticketNumber: widget.conversation.ticketNumber,
       senderName: widget.senderName,
@@ -737,6 +739,69 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
     _inputController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// A message from the other side just arrived: fetch only that message, show it
+  /// straight away, and tell the sender it was delivered (or read, if we are looking).
+  Future<void> _ingestIncoming(String messageId) async {
+    if (_messages.any((m) => m["id"]?.toString() == messageId)) return;
+    final looking =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    try {
+      final msg = await FlowGuardApiClient.fetchSingleChatMessage(
+        id: messageId,
+        role: widget.senderRole,
+        seen: looking ? "read" : "delivered",
+      );
+      if (msg == null || !mounted) {
+        _scheduleRealtimeReload();
+        return;
+      }
+      final visible = _filterForConversation([msg]);
+      if (visible.isEmpty) return;
+      if (_messages.any((m) => m["id"]?.toString() == messageId)) return;
+      setState(() => _messages = [..._messages, visible.first]);
+      _scrollToBottom();
+      unawaited(
+        PresenceService.instance.broadcastEvent(
+          looking ? "messages_read" : "messages_delivered",
+          {
+            "ticketNumber": widget.conversation.ticketNumber,
+            "viewerRole": widget.senderRole,
+            "messageId": messageId,
+          },
+        ),
+      );
+    } catch (_) {
+      _scheduleRealtimeReload();
+    }
+  }
+
+  /// The person my message was sent to received/read it: flip my ticks now.
+  void _onReceiptEvent() {
+    final ev = PresenceService.instance.receiptEvent.value;
+    if (ev == null || !mounted) return;
+    if (ev["ticketNumber"] != widget.conversation.ticketNumber) return;
+    final status = ev["status"]?.toString() ?? "";
+    final viewer = ev["viewerRole"]?.toString() ?? "";
+    final only = ev["messageId"]?.toString();
+    var changed = false;
+    final next = _messages.map((m) {
+      final from = (m["senderRole"] ?? m["sender_role"] ?? "").toString();
+      final to = (m["recipientRole"] ?? m["recipient_role"] ?? "").toString();
+      if (from != widget.senderRole || to != viewer) return m;
+      if (m["_localState"] != null) return m;
+      if (only != null && only.isNotEmpty && m["id"]?.toString() != only) {
+        return m;
+      }
+      final cur = (m["receipt_status"] ?? "sent").toString();
+      if (cur == "read" || (cur == "delivered" && status == "delivered")) {
+        return m;
+      }
+      changed = true;
+      return {...m, "receipt_status": status};
+    }).toList();
+    if (changed) setState(() => _messages = next);
   }
 
   void _onDraftChanged(String value) {
@@ -778,7 +843,16 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
               column: "ticket_number",
               value: widget.conversation.ticketNumber,
             ),
-            callback: (_) => _scheduleRealtimeReload(),
+            callback: (payload) {
+              final rec = payload.newRecord;
+              final id = rec["id"]?.toString() ?? "";
+              final from = (rec["sender_role"] ?? "").toString();
+              if (id.isNotEmpty && from != widget.senderRole) {
+                _ingestIncoming(id);
+              } else {
+                _scheduleRealtimeReload();
+              }
+            },
           )
           .onPostgresChanges(
             event: PostgresChangeEvent.update,
@@ -975,6 +1049,8 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
         recipientRole: _effectiveRecipientRole(sendInternal),
         isInternal: sendInternal,
         replyToId: replyId,
+        clientMessageId:
+            "cm-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}-${(localId.hashCode & 0xfffff).toRadixString(36)}",
       );
       final rawConfirmed = resp["message"];
       final rawAiReply = resp["aiReply"];
@@ -1024,6 +1100,7 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
       unawaited(
         PresenceService.instance.broadcastEvent("new_message", {
           "ticketNumber": widget.conversation.ticketNumber,
+          if (confirmedMap?["id"] != null) "messageId": confirmedMap!["id"].toString(),
         }),
       );
     } catch (_) {

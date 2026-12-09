@@ -11,6 +11,7 @@ import {
   deleteJobMessageById,
   editJobMessageById,
   mapMessageRow,
+  markSingleMessageSeenForActor,
   postJobMessage,
 } from "@/lib/marketplace";
 import { getServiceSupabase } from "@/lib/supabase/admin";
@@ -44,13 +45,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    const rate = await checkRateLimit("chat_message", 60, 60_000, actor.id);
-    if (!rate.allowed) {
-      return NextResponse.json(
-        { error: `You are sending messages too fast. Try again in ${rate.retryAfterSeconds}s.` },
-        { status: 429 }
-      );
-    }
     if (!ticketNumber || (!message && !body?.attachment)) {
       return NextResponse.json(
         { error: "ticketNumber and message or attachment are required" },
@@ -58,7 +52,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const ctx = await verifyTicketAccess(actor, ticketNumber);
+    // Independent checks run together so the send is not slowed by running them in turn.
+    const [rate, ctx] = await Promise.all([
+      checkRateLimit("chat_message", 60, 60_000, actor.id),
+      verifyTicketAccess(actor, ticketNumber),
+    ]);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: `You are sending messages too fast. Try again in ${rate.retryAfterSeconds}s.` },
+        { status: 429 }
+      );
+    }
     if (!ctx) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -233,6 +237,69 @@ export async function POST(request: Request) {
       { error: err instanceof Error ? err.message : "Failed to send message" },
       { status: 500 }
     );
+  }
+}
+
+/**
+ * Fetch ONE message the moment a realtime signal says it exists (instead of reloading the
+ * whole thread). With seen=delivered|read it also stamps the receipt for the caller, so the
+ * sender's ticks can change straight away.
+ */
+export async function GET(request: Request) {
+  try {
+    const url = new URL(request.url);
+    const messageId = (url.searchParams.get("id") || "").trim();
+    const roleParam = url.searchParams.get("role");
+    const seen = url.searchParams.get("seen");
+    const preferredRole =
+      roleParam === "admin" || roleParam === "customer" || roleParam === "plumber"
+        ? roleParam
+        : undefined;
+    if (!messageId) {
+      return NextResponse.json({ error: "id is required" }, { status: 400 });
+    }
+
+    const actor = await resolveChatActor(preferredRole);
+    if (!actor) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const supabase = getServiceSupabase();
+    const { data: row } = await supabase
+      .from("messages")
+      .select("*")
+      .eq("id", messageId)
+      .maybeSingle();
+    if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (actor.role === "customer" && row.is_internal) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (Array.isArray(row.deleted_by_ids) && row.deleted_by_ids.includes(actor.id)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    const ctx = await verifyTicketAccess(actor, String(row.ticket_number));
+    if (!ctx) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const mapped = mapMessageRow(row);
+    if (seen === "delivered" || seen === "read") {
+      const stamped = await markSingleMessageSeenForActor({
+        row,
+        actorId: actor.id,
+        actorRole: actor.role,
+        read: seen === "read",
+      });
+      mapped.delivered_at = stamped.delivered_at;
+      mapped.read_at = stamped.read_at;
+      if (seen === "read" && !(mapped.read_by || []).includes(actor.role)) {
+        mapped.read_by = [...(mapped.read_by || []), actor.role];
+      }
+    }
+    return NextResponse.json(
+      { success: true, message: mapped },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  } catch (err) {
+    void captureActionError("/api/chat/message:GET", err, { area: "chat" });
+    return NextResponse.json({ error: "Failed to load message" }, { status: 500 });
   }
 }
 
