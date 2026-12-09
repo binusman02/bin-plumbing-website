@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
 import { getMarketplaceSettings } from "@/lib/marketplace";
+import { COMPANY_LOCATION, companyMapEmbedUrl } from "@/data/company";
 
 function slugifyArea(name: string): string {
   return name
@@ -141,9 +142,7 @@ export default async function ServiceAreasPage() {
                     Kano Coverage Map
                   </p>
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      address || "Kano, Nigeria"
-                    )}`}
+                    href={COMPANY_LOCATION.placeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs font-semibold text-[#0B1F3A] underline decoration-[#F5B301] underline-offset-4 hover:text-[#E0A200]"
@@ -153,9 +152,7 @@ export default async function ServiceAreasPage() {
                 </div>
                 <iframe
                   title="FlowGuard Plumbing Service Areas Map"
-                  src={`https://maps.google.com/maps?q=${encodeURIComponent(
-                    address || "Kano, Nigeria"
-                  )}&t=&z=12&ie=UTF8&iwloc=&output=embed`}
+                  src={companyMapEmbedUrl(12)}
                   className="h-72 w-full border-0"
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"

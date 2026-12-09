@@ -3,6 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import Link from "next/link";
 import { Phone, Mail, MapPin, Clock, MessageSquare, ArrowRight } from "lucide-react";
 import { getMarketplaceSettings, getServiceCategories } from "@/lib/marketplace";
+import { COMPANY_LOCATION } from "@/data/company";
 import { ContactFormClient } from "./ContactFormClient";
 
 export const metadata: Metadata = {
@@ -165,23 +166,29 @@ export default async function ContactPage() {
 
               <div className="overflow-hidden rounded-xl border border-[#E3E8EF] bg-white shadow-sm">
                 <div className="flex items-center justify-between border-b border-[#E3E8EF] px-4 py-3">
-                  <p className="text-sm font-semibold text-[#0B1F3A]">Service Location Map</p>
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      address || "Kano, Nigeria"
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs font-semibold text-[#0B1F3A] underline decoration-[#F5B301] underline-offset-4 hover:text-[#E0A200]"
-                  >
-                    Open in Google Maps
-                  </a>
+                  <p className="text-sm font-semibold text-[#0B1F3A]">Our location</p>
+                  <div className="flex items-center gap-4">
+                    <a
+                      href={COMPANY_LOCATION.directionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-semibold text-[#0B1F3A] underline decoration-[#F5B301] underline-offset-4 hover:text-[#E0A200]"
+                    >
+                      Get directions
+                    </a>
+                    <a
+                      href={COMPANY_LOCATION.placeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-semibold text-[#0B1F3A] underline decoration-[#F5B301] underline-offset-4 hover:text-[#E0A200]"
+                    >
+                      Open in Google Maps
+                    </a>
+                  </div>
                 </div>
                 <iframe
-                  title="FlowGuard Plumbing Enterprises Location Map"
-                  src={`https://maps.google.com/maps?q=${encodeURIComponent(
-                    address || "Kano, Nigeria"
-                  )}&t=&z=13&ie=UTF8&iwloc=&output=embed`}
+                  title="FlowGuard Plumbing Enterprise location on Google Maps"
+                  src={COMPANY_LOCATION.embedUrl}
                   className="h-64 w-full border-0"
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"

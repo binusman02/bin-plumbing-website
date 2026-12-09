@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 import localFont from "next/font/local";
 import "./globals.css";
-import { COMPANY } from "@/data/company";
+import { COMPANY, COMPANY_LOCATION } from "@/data/company";
 import { getMarketplaceSettings, getServiceCategories } from "@/lib/marketplace";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
@@ -153,9 +153,12 @@ async function OrganizationJsonLd() {
           addressRegion: "Kano State",
           addressCountry: "NG",
         },
-        hasMap: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-          settings.company_address?.trim() || "FlowGuard Plumbing Enterprises, Kano, Nigeria"
-        )}`,
+        hasMap: COMPANY_LOCATION.placeUrl,
+        geo: {
+          "@type": "GeoCoordinates",
+          latitude: COMPANY_LOCATION.lat,
+          longitude: COMPANY_LOCATION.lng,
+        },
         ...(settings.active_coverage_locations.length > 0
           ? {
               areaServed: settings.active_coverage_locations.map((loc) => ({

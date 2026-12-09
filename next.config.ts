@@ -3,6 +3,8 @@
 const nextConfig: NextConfig = {
   images: {
     unoptimized: false,
+    // Service and gallery images request quality 85; Next only honours listed qualities.
+    qualities: [75, 85],
     formats: ["image/avif", "image/webp"],
     deviceSizes: [640, 750, 828, 1080, 1200, 1360, 1920],
   },
@@ -38,6 +40,8 @@ const nextConfig: NextConfig = {
               "media-src 'self' blob: data: https://*.supabase.co",
               "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://server.arcgisonline.com https://api.mapbox.com https://events.mapbox.com https://vitals.vercel-insights.com https://va.vercel-scripts.com https://router.project-osrm.org",
               "worker-src 'self' blob:",
+              // The contact page embeds FlowGuard's Google Maps location.
+              "frame-src 'self' https://maps.google.com https://www.google.com",
               "frame-ancestors 'self'",
               "object-src 'none'",
               "base-uri 'self'",

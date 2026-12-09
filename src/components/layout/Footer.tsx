@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Phone, MessageCircle, MapPin, Mail, Clock, ArrowRight } from "lucide-react";
 import type { MarketplaceSettings } from "@/lib/marketplace";
 import CurrentYear from "@/components/ui/CurrentYear";
+import FooterCta, { FooterRequestNavItem } from "@/components/layout/FooterCta";
 
 interface FooterProps {
   settings: MarketplaceSettings;
@@ -23,35 +24,7 @@ export default function Footer({ settings }: FooterProps) {
   return (
     <footer className="bg-[#07152B] text-[#C9D3E0] pt-16 pb-24 md:pb-10">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Call-to-action band */}
-        <div className="mb-14 flex flex-col gap-5 rounded-2xl border border-white/10 bg-gradient-to-r from-[#0B1F3A] to-[#102c52] p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-xl">
-            <h2 className="font-heading text-xl font-bold text-white sm:text-2xl">
-              Have a leak, blockage or installation job?
-            </h2>
-            <p className="mt-1.5 text-sm text-[#C9D3E0]">
-              Tell us what is wrong. You get an itemised quotation and approve it before any work starts.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Link
-              href="/request"
-              className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#F5B301] px-6 text-base font-semibold text-[#0B1F3A] transition-colors hover:bg-[#E0A200]"
-            >
-              Request a Plumber
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            {phone && (
-              <a
-                href={`tel:${phone.replace(/\s+/g, "")}`}
-                className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/30 px-6 text-base font-semibold text-white transition-colors hover:border-[#F5B301] hover:text-[#F5B301]"
-              >
-                <Phone className="h-4 w-4" />
-                Call {phone}
-              </a>
-            )}
-          </div>
-        </div>
+        <FooterCta phone={phone} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12">
           {/* Column 1: Company Profile (4 cols) */}
@@ -113,11 +86,7 @@ export default function Footer({ settings }: FooterProps) {
               Navigation
             </h3>
             <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link href="/request" className="text-[#C9D3E0] hover:text-[#F5B301] transition-colors">
-                  Request a Plumber
-                </Link>
-              </li>
+              <FooterRequestNavItem />
               <li>
                 <Link href="/tracking" className="text-[#C9D3E0] hover:text-[#F5B301] transition-colors">
                   Track Request
