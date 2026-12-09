@@ -3,6 +3,7 @@ import "package:flutter/services.dart";
 import "package:geolocator/geolocator.dart";
 import "package:intl/intl.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
+import "package:url_launcher/url_launcher.dart";
 import "package:flowguard_plumbing/core/api_client.dart";
 import "package:flowguard_plumbing/core/app_state_badges.dart";
 import "package:flowguard_plumbing/core/google_services.dart";
@@ -14,6 +15,8 @@ import "package:flowguard_plumbing/features/shared/profile_and_edit_pages.dart";
 import "package:flowguard_plumbing/features/shared/ticket_chat_view.dart";
 import "package:flowguard_plumbing/models/flowguard_models.dart";
 import "package:flowguard_plumbing/theme/app_theme.dart";
+
+const String _kFlowGuardSupportPhone = "+2348003569482";
 
 class PlumberShell extends StatefulWidget {
   final User user;
@@ -278,68 +281,6 @@ class _PlumberShellState extends State<PlumberShell> {
     setState(() => _tabIndex = 1);
   }
 
-  _DynamicCta _resolveDynamicCta(ServiceRequestItem? activeJob) {
-    if (!_isAvailable && activeJob == null) {
-      return _DynamicCta(
-        title: "You are currently Off Duty",
-        subtitle: "Go On Duty so Kano dispatch can assign nearby plumbing jobs.",
-        buttonLabel: "Go On Duty",
-        onTap: _toggleDuty,
-      );
-    }
-    if (activeJob == null) {
-      return _DynamicCta(
-        title: "Waiting for Jobs",
-        subtitle: "You are On Duty. New assignments will appear here immediately.",
-        buttonLabel: "Refresh Dispatch",
-        onTap: _loadPlumberData,
-        secondaryStyle: true,
-      );
-    }
-
-    final tripState = _tripStates[activeJob.id] ?? "idle";
-    String label = "Open Active Job";
-    String title = "${activeJob.ticketNumber} • ${activeJob.problemCategory}";
-    String subtitle = activeJob.addressInKano;
-
-    if (activeJob.status == "in_progress") {
-      label = "Mark Work Complete";
-      subtitle = "Upload completion photos & close repair";
-    } else if (activeJob.status == "work_completed" ||
-        activeJob.status == "awaiting_final_payment") {
-      label = "View Job Status";
-      subtitle = "Awaiting payment verification";
-    } else if (activeJob.status == "approved") {
-      label = "Start Work";
-      subtitle = "Customer approved quotation — ready for repair";
-    } else if (activeJob.status == "quoted" ||
-        activeJob.status == "awaiting_approval" ||
-        activeJob.status == "quotation_submitted") {
-      label = "View Submitted Quote";
-      subtitle = "Waiting for customer approval";
-    } else if (tripState == "on_the_way") {
-      label = "Arrived at Property";
-      subtitle = "Live trip in progress to ${activeJob.addressInKano}";
-    } else if (tripState == "arrived") {
-      label = "Prepare Quotation";
-      subtitle = "Arrived on site — submit itemised labour & materials";
-    } else if (activeJob.status == "scheduled" ||
-        activeJob.status == "inspection_required") {
-      label = "Start Trip";
-      subtitle = "Begin navigation & live GPS tracking to customer";
-    } else {
-      label = "Review Assignment";
-      subtitle = "New job assigned at ${activeJob.addressInKano}";
-    }
-
-    return _DynamicCta(
-      title: title,
-      subtitle: subtitle,
-      buttonLabel: label,
-      onTap: () => _openJobDetail(activeJob),
-    );
-  }
-
   Future<void> _signOut() async {
     await PresenceService.instance.stop();
     final token = GoogleServicesBootstrap.fcmToken;
@@ -361,9 +302,9 @@ class _PlumberShellState extends State<PlumberShell> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: FlowGuardTheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(22, 4, 22, 28),
@@ -372,52 +313,44 @@ class _PlumberShellState extends State<PlumberShell> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              "FlowGuard Payout Receipt",
+              "Payout receipt",
               style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontFamily: FlowGuardTheme.displayFont,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
                 color: FlowGuardTheme.navy,
               ),
             ),
             const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: FlowGuardTheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: FlowGuardTheme.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Ticket: $ticket",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: FlowGuardTheme.navy,
+            const Divider(color: FlowGuardTheme.border, height: 1),
+            _receiptRow("Ticket", ticket),
+            const Divider(color: FlowGuardTheme.border, height: 1),
+            _receiptRow("Technician", _plumberName),
+            const Divider(color: FlowGuardTheme.border, height: 1),
+            _receiptRow("Amount", amount),
+            const Divider(color: FlowGuardTheme.border, height: 1),
+            _receiptRow("Status", status),
+            if (created.isNotEmpty) ...[
+              const Divider(color: FlowGuardTheme.border, height: 1),
+              _receiptRow("Date", created),
+            ],
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: receiptText));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("Receipt copied."),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text("Technician: $_plumberName"),
-                  Text("Amount: $amount"),
-                  Text("Status: $status"),
-                  if (created.isNotEmpty) Text("Date: $created"),
-                ],
+                  );
+                },
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                label: const Text("Copy receipt", maxLines: 1),
               ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: receiptText));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Receipt copied — ready to print or share."),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.print_outlined),
-              label: const Text("Copy / Print Receipt", maxLines: 1),
             ),
           ],
         ),
@@ -425,263 +358,495 @@ class _PlumberShellState extends State<PlumberShell> {
     );
   }
 
+  Widget _receiptRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              color: FlowGuardTheme.mutedText,
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: FlowGuardTheme.ink,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final activeJob = _jobs.where((j) => j.isActive).firstOrNull;
-    final assignedCount = _jobs.where((j) => j.isActive).length;
-    final completedCount = _jobs.where((j) => j.status == "completed").length;
+    final activeJob = _jobs
+            .where((j) => j.isActive && (_tripStates[j.id] == "on_the_way"))
+            .firstOrNull ??
+        _jobs.where((j) => j.isActive).firstOrNull;
+    final completedCount = _jobs
+        .where((j) => j.status == "completed" || j.status == "work_completed")
+        .length;
+    final laterJobs =
+        _jobs.where((j) => activeJob == null || j.id != activeJob.id).toList();
     final naira = NumberFormat("#,##0");
-    final cta = _resolveDynamicCta(activeJob);
+    final todayPrefix = DateTime.now().toIso8601String().split("T").first;
+    final earnedToday = _earningsLedger
+        .where(
+          (r) =>
+              (r["approved"] == true) &&
+              (r["created_at"]?.toString().startsWith(todayPrefix) ?? false),
+        )
+        .fold<double>(0, (sum, r) => sum + ((r["amount"] as num?)?.toDouble() ?? 0));
+    final isMorning = DateTime.now().hour < 12;
 
     final filteredJobs = _jobs.where((j) {
       if (_jobFilter == "active") return j.isActive;
-      if (_jobFilter == "completed") return j.status == "completed";
+      if (_jobFilter == "completed") {
+        return j.status == "completed" || j.status == "work_completed";
+      }
       return true;
     }).toList();
 
     final pages = [
-      // 1. HOME TAB
+      // 1. TODAY TAB
       RefreshIndicator(
         onRefresh: _loadPlumberData,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-          children: [
-            // Duty & GPS Status Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: FlowGuardTheme.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: _loading && _jobs.isEmpty
+            ? const _PlumberHomeSkeleton()
+            : ListView(
+                padding: const EdgeInsets.only(bottom: 32),
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  // Edge-to-edge Navy Hero Block with Online/Offline Toggle Top Right
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                    decoration: const BoxDecoration(
+                      color: FlowGuardTheme.navy,
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(28),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              "Hello, $_plumberName",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: FlowGuardTheme.navy,
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: activeJob != null
+                                          ? FlowGuardTheme.gold
+                                          : _isAvailable
+                                              ? const Color(0xFF34D399)
+                                              : Colors.white38,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      activeJob != null
+                                          ? "${_tripStates[activeJob.id] == "on_the_way" ? "On the way" : _tripStates[activeJob.id] == "arrived" ? "On site" : "Next job"} · ${activeJob.ticketNumber}"
+                                          : _gpsStatus,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                Icon(
-                                  _gpsStatus == "Location active"
-                                      ? Icons.gps_fixed_rounded
-                                      : Icons.gps_not_fixed_rounded,
-                                  size: 14,
-                                  color: _gpsStatus == "Location active"
-                                      ? const Color(0xFF059669)
-                                      : FlowGuardTheme.mutedText,
+                            const SizedBox(width: 10),
+                            InkWell(
+                              onTap: _toggleDuty,
+                              borderRadius: BorderRadius.circular(999),
+                              child: Container(
+                                constraints: const BoxConstraints(minHeight: 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
                                 ),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: Text(
-                                    _gpsStatus,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: FlowGuardTheme.mutedText,
+                                decoration: BoxDecoration(
+                                  color: _isAvailable
+                                      ? Colors.white.withValues(alpha: 0.14)
+                                      : Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: _isAvailable
+                                            ? const Color(0xFF34D399)
+                                            : Colors.white38,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      _isAvailable ? "Online" : "Offline",
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: _isAvailable
+                                            ? Colors.white
+                                            : Colors.white70,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        if (activeJob != null) ...[
+                          Text(
+                            activeJob.problemCategory,
+                            style: const TextStyle(
+                              fontFamily: FlowGuardTheme.displayFont,
+                              color: Colors.white,
+                              fontSize: 32,
+                              height: 1.1,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.8,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            activeJob.addressInKano,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 48,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () => _openJobDetail(activeJob),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: FlowGuardTheme.gold,
+                                      foregroundColor: FlowGuardTheme.navy,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.navigation_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      "Navigate",
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (activeJob.customerPhone != null &&
+                                  activeJob.customerPhone!.isNotEmpty) ...[
+                                const SizedBox(width: 10),
+                                InkWell(
+                                  onTap: () => launchUrl(
+                                    Uri.parse("tel:${activeJob.customerPhone}"),
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white.withValues(alpha: 0.14),
+                                    ),
+                                    child: const Icon(
+                                      Icons.phone_outlined,
+                                      color: Colors.white,
+                                      size: 20,
                                     ),
                                   ),
                                 ),
                               ],
+                              const SizedBox(width: 10),
+                              InkWell(
+                                onTap: () => setState(() => _tabIndex = 2),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                  ),
+                                  child: const Icon(
+                                    Icons.chat_bubble_outline_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ] else ...[
+                          Text(
+                            _isAvailable
+                                ? (isMorning
+                                    ? "Barka da safiya"
+                                    : "Ready for dispatch")
+                                : "You're off duty",
+                            style: const TextStyle(
+                              fontFamily: FlowGuardTheme.displayFont,
+                              color: Colors.white,
+                              fontSize: 30,
+                              height: 1.12,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.7,
                             ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _isAvailable
+                                ? "No active job yet. New Kano assignments will appear here."
+                                : "Switch online to receive nearby plumbing jobs.",
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: ElevatedButton(
+                              onPressed: _isAvailable
+                                  ? () => setState(() => _tabIndex = 1)
+                                  : _toggleDuty,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: FlowGuardTheme.gold,
+                                foregroundColor: FlowGuardTheme.navy,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: Text(
+                                _isAvailable ? "View jobs" : "Go online",
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+
+                  // Two quiet stats below hero (no boxed card grid)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  earnedToday > 0
+                                      ? "EARNED TODAY"
+                                      : "VERIFIED PAYOUTS",
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.6,
+                                    color: FlowGuardTheme.mutedText,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  "₦${naira.format(earnedToday > 0 ? earnedToday : _verifiedEarnings)}",
+                                  style: const TextStyle(
+                                    fontFamily: FlowGuardTheme.displayFont,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.4,
+                                    color: FlowGuardTheme.navy,
+                                    fontFeatures: [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const VerticalDivider(
+                            color: FlowGuardTheme.border,
+                            thickness: 1,
+                            width: 28,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "JOBS DONE",
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.6,
+                                    color: FlowGuardTheme.mutedText,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: "$completedCount",
+                                        style: const TextStyle(
+                                          fontFamily: FlowGuardTheme.displayFont,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.4,
+                                          color: FlowGuardTheme.navy,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: " of ${_jobs.length}",
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: FlowGuardTheme.mutedText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: Divider(color: FlowGuardTheme.border, height: 1),
+                  ),
+
+                  // Flat "Later" list
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          "Later",
+                          style: TextStyle(
+                            fontFamily: FlowGuardTheme.displayFont,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: FlowGuardTheme.navy,
+                          ),
+                        ),
+                        if (_jobs.isNotEmpty)
+                          TextButton(
+                            onPressed: () => setState(() => _tabIndex = 1),
+                            child: const Text(
+                              "All jobs",
+                              style: TextStyle(
+                                color: FlowGuardTheme.mutedText,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (laterJobs.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
+                      child: Text(
+                        activeJob != null
+                            ? "No other jobs queued right now."
+                            : "No jobs assigned yet.",
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: FlowGuardTheme.mutedText,
+                        ),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        children: [
+                          for (int i = 0;
+                              i < laterJobs.take(6).length;
+                              i++) ...[
+                            const Divider(
+                              color: FlowGuardTheme.border,
+                              height: 1,
+                            ),
+                            _jobRow(laterJobs[i]),
                           ],
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        onTap: _toggleDuty,
-                        borderRadius: BorderRadius.circular(999),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _isAvailable
-                                ? const Color(0xFFD1FAE5)
-                                : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            _isAvailable ? "ON DUTY" : "OFF DUTY",
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: _isAvailable
-                                  ? const Color(0xFF065F46)
-                                  : const Color(0xFF475569),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
                 ],
               ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // Single Dynamic Contextual Next Action Card
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: FlowGuardTheme.navy,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "NEXT ACTION",
-                    style: TextStyle(
-                      color: FlowGuardTheme.gold,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    cta.title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    cta.subtitle,
-                    style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: cta.secondaryStyle
-                        ? OutlinedButton(
-                            onPressed: cta.onTap,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: Color(0xFF475569)),
-                            ),
-                            child: Text(
-                              cta.buttonLabel,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          )
-                        : ElevatedButton(
-                            onPressed: cta.onTap,
-                            child: Text(
-                              cta.buttonLabel,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 4 Compact KPI Tiles (Secondary to active work)
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.95,
-              children: [
-                _StatTile(label: "Assigned Jobs", value: "$assignedCount"),
-                _StatTile(label: "Completed Jobs", value: "$completedCount"),
-                _StatTile(
-                  label: "Verified Earnings",
-                  value: "₦${naira.format(_verifiedEarnings)}",
-                ),
-                _StatTile(
-                  label: "Rating",
-                  value: "${_rating.toStringAsFixed(1)} ★",
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "Assigned Jobs",
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: FlowGuardTheme.navy,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _tabIndex = 1),
-                  child: const Text("View All >", maxLines: 1),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_jobs.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    "No jobs assigned yet.",
-                    style: TextStyle(color: FlowGuardTheme.mutedText),
-                  ),
-                ),
-              )
-            else
-              ..._jobs.take(5).map((job) => _jobTile(job)),
-          ],
-        ),
       ),
 
       // 2. JOBS TAB
       Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: Row(
               children: [
                 _filterChip("All", "all"),
                 const SizedBox(width: 8),
                 _filterChip("Active", "active"),
                 const SizedBox(width: 8),
-                _filterChip("Completed", "completed"),
+                _filterChip("Done", "completed"),
               ],
             ),
           ),
@@ -700,17 +865,21 @@ class _PlumberShellState extends State<PlumberShell> {
                         ),
                       ],
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
+                  : ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
                       itemCount: filteredJobs.length,
-                      itemBuilder: (_, idx) => _jobTile(filteredJobs[idx]),
+                      separatorBuilder: (_, __) => const Divider(
+                        color: FlowGuardTheme.border,
+                        height: 1,
+                      ),
+                      itemBuilder: (_, idx) => _jobRow(filteredJobs[idx]),
                     ),
             ),
           ),
         ],
       ),
 
-      // 3. MESSAGES TAB
+      // 3. CHAT TAB
       TicketChatView(
         tickets: _jobs,
         senderRole: "plumber",
@@ -718,222 +887,249 @@ class _PlumberShellState extends State<PlumberShell> {
         senderId: _plumberId ?? "",
       ),
 
-      // 4. EARNINGS TAB
+      // 4. ME TAB (Profile + Verified Payouts)
       RefreshIndicator(
         onRefresh: _loadPlumberData,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.only(bottom: 32),
           children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: FlowGuardTheme.navy,
-                borderRadius: BorderRadius.circular(22),
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "VERIFIED EARNINGS",
-                    style: TextStyle(
-                      color: FlowGuardTheme.gold,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    "₦${naira.format(_verifiedEarnings)}",
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        "Verified payouts",
+                        style: TextStyle(
+                          fontFamily: FlowGuardTheme.displayFont,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          color: FlowGuardTheme.navy,
+                        ),
+                      ),
+                      Text(
+                        "₦${naira.format(_verifiedEarnings)}",
+                        style: const TextStyle(
+                          fontFamily: FlowGuardTheme.displayFont,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: FlowGuardTheme.navy,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    "$completedCount completed jobs • $_verificationStatus technician",
+                    "$completedCount jobs done · Commission applies to labour only",
                     style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
                       fontSize: 12,
+                      color: FlowGuardTheme.mutedText,
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              "Quotation & Payout Ledger",
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: FlowGuardTheme.navy,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (_earningsLedger.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    "No quotations or payouts recorded yet.",
-                    style: TextStyle(color: FlowGuardTheme.mutedText),
-                  ),
-                ),
-              )
-            else
-              ..._earningsLedger.map(
-                (row) => InkWell(
-                  onTap: () => _openEarningsReceipt(row, naira),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: FlowGuardTheme.border),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 12),
+                  if (_earningsLedger.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        "No payouts recorded yet.",
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: FlowGuardTheme.mutedText,
+                        ),
+                      ),
+                    )
+                  else
+                    Column(
+                      children: _earningsLedger.take(8).map((row) {
+                        return Column(
                           children: [
-                            Text(
-                              row["ticket"] as String,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: FlowGuardTheme.navy,
-                              ),
+                            const Divider(
+                              color: FlowGuardTheme.border,
+                              height: 1,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              (row["approved"] as bool)
-                                  ? "Approved • Tap for receipt"
-                                  : "Pending approval • Tap for receipt",
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: FlowGuardTheme.mutedText,
+                            InkWell(
+                              onTap: () => _openEarningsReceipt(row, naira),
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          row["ticket"] as String,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                            color: FlowGuardTheme.ink,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          (row["approved"] as bool)
+                                              ? "Approved · Tap for receipt"
+                                              : "Pending · Tap for receipt",
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: FlowGuardTheme.mutedText,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Text(
+                                      "₦${naira.format(row["amount"] as double)}",
+                                      style: const TextStyle(
+                                        fontFamily: FlowGuardTheme.displayFont,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                        color: FlowGuardTheme.navy,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
-                        ),
-                        Text(
-                          "₦${naira.format(row["amount"] as double)}",
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: FlowGuardTheme.navy,
-                          ),
-                        ),
-                      ],
+                        );
+                      }).toList(),
                     ),
-                  ),
-                ),
+                ],
               ),
+            ),
+            const Divider(color: FlowGuardTheme.border, height: 1),
+            SizedBox(
+              height: 580,
+              child: FlowGuardProfileView(
+                role: "plumber",
+                fullName: _plumberName,
+                phone: _plumberPhone ?? "",
+                email: widget.user.email ?? "",
+                location: _address ?? "Kano State, Nigeria",
+                avatarUrl: _avatarUrl,
+                isVerifiedTechnician: _verificationStatus == "approved",
+                rating: _rating,
+                bankName: _bankName,
+                accountNumber: _accountNumber,
+                accountName: _accountName,
+                onProfileUpdated: _loadPlumberData,
+                onSignOut: _signOut,
+              ),
+            ),
           ],
         ),
-      ),
-
-      // 5. PROFILE TAB
-      FlowGuardProfileView(
-        role: "plumber",
-        fullName: _plumberName,
-        phone: _plumberPhone ?? "",
-        email: widget.user.email ?? "",
-        location: _address ?? "Kano State, Nigeria",
-        avatarUrl: _avatarUrl,
-        isVerifiedTechnician: _verificationStatus == "approved",
-        rating: _rating,
-        bankName: _bankName,
-        accountNumber: _accountNumber,
-        accountName: _accountName,
-        onProfileUpdated: _loadPlumberData,
-        onSignOut: _signOut,
       ),
     ];
 
     return Scaffold(
+      backgroundColor: FlowGuardTheme.surface,
       appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            ClipOval(
-              child: Image.asset(
-                "assets/images/flowguard-icon.jpg",
-                width: 36,
-                height: 36,
-                fit: BoxFit.cover,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              "FlowGuard Technician",
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: FlowGuardTheme.navy,
-              ),
-            ),
-          ],
+        backgroundColor:
+            _tabIndex == 0 ? FlowGuardTheme.navy : FlowGuardTheme.surface,
+        foregroundColor:
+            _tabIndex == 0 ? Colors.white : FlowGuardTheme.navy,
+        elevation: 0,
+        titleSpacing: 20,
+        title: Text(
+          _tabIndex == 0
+              ? "Today"
+              : _tabIndex == 1
+                  ? "Jobs"
+                  : _tabIndex == 2
+                      ? "Chat"
+                      : "Me",
+          style: TextStyle(
+            fontFamily: FlowGuardTheme.displayFont,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            color: _tabIndex == 0 ? Colors.white : FlowGuardTheme.navy,
+          ),
         ),
         actions: [
           NotificationsButton(
             role: "plumber",
             onNavigateLink: _handleNotificationLink,
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: InkWell(
-              onTap: () => setState(() => _tabIndex = 4),
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: FlowGuardTheme.gold, width: 1.5),
-                ),
-                child: ClipOval(
-                  child: _avatarUrl != null && _avatarUrl!.isNotEmpty
-                      ? Image.network(
-                          _avatarUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Image.asset(
-                            "assets/images/flowguard-icon.jpg",
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      : Image.asset(
-                          "assets/images/flowguard-icon.jpg",
-                          fit: BoxFit.cover,
-                        ),
-                ),
-              ),
-            ),
-          ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(
         children: [
           if (_loadError != null)
-            MaterialBanner(
-              backgroundColor: const Color(0xFFFEF2F2),
-              content: Text(
-                _loadError!,
-                style: const TextStyle(
-                  color: Color(0xFF991B1B),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
+            Container(
+              width: double.infinity,
+              color: FlowGuardTheme.navyDark,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.wifi_off_rounded,
+                    color: FlowGuardTheme.gold,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "You're offline, your job is not.",
+                          style: TextStyle(
+                            fontFamily: FlowGuardTheme.displayFont,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                        Text(
+                          activeJob != null
+                              ? "Last update: ${activeJob.ticketNumber} · ${StatusBadgeMeta.fromStatus(activeJob.status).label}"
+                              : "Showing your last saved jobs.",
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () =>
+                        launchUrl(Uri.parse("tel:$_kFlowGuardSupportPhone")),
+                    style: TextButton.styleFrom(
+                      backgroundColor: FlowGuardTheme.gold,
+                      foregroundColor: FlowGuardTheme.navy,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      "Call FlowGuard",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: _loadPlumberData,
-                  child: const Text("Retry"),
-                ),
-              ],
             ),
           Expanded(child: IndexedStack(index: _tabIndex, children: pages)),
         ],
@@ -948,28 +1144,32 @@ class _PlumberShellState extends State<PlumberShell> {
           },
           destinations: [
             const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              label: "Home",
+              icon: Icon(Icons.today_outlined),
+              selectedIcon: Icon(Icons.today_rounded),
+              label: "Today",
             ),
             const NavigationDestination(
-              icon: Icon(Icons.work_outline),
+              icon: Icon(Icons.work_outline_rounded),
+              selectedIcon: Icon(Icons.work_rounded),
               label: "Jobs",
             ),
             NavigationDestination(
               icon: Badge(
                 isLabelVisible: unreadMsgs > 0,
                 label: Text(unreadMsgs > 9 ? "9+" : "$unreadMsgs"),
-                child: const Icon(Icons.chat_outlined),
+                child: const Icon(Icons.chat_bubble_outline_rounded),
               ),
-              label: "Messages",
+              selectedIcon: Badge(
+                isLabelVisible: unreadMsgs > 0,
+                label: Text(unreadMsgs > 9 ? "9+" : "$unreadMsgs"),
+                child: const Icon(Icons.chat_bubble_rounded),
+              ),
+              label: "Chat",
             ),
             const NavigationDestination(
-              icon: Icon(Icons.wallet_outlined),
-              label: "Earnings",
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              label: "Profile",
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: "Me",
             ),
           ],
         ),
@@ -984,86 +1184,62 @@ class _PlumberShellState extends State<PlumberShell> {
       selected: selected,
       onSelected: (_) => setState(() => _jobFilter = key),
       selectedColor: FlowGuardTheme.navy,
+      backgroundColor: FlowGuardTheme.surface,
+      side: BorderSide(
+        color: selected ? FlowGuardTheme.navy : FlowGuardTheme.border,
+      ),
       labelStyle: TextStyle(
-        color: selected ? Colors.white : FlowGuardTheme.navy,
-        fontWeight: FontWeight.w700,
-        fontSize: 12,
+        color: selected ? Colors.white : FlowGuardTheme.mutedText,
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
       ),
     );
   }
 
-  Widget _jobTile(ServiceRequestItem job) {
+  Widget _jobRow(ServiceRequestItem job) {
     final badge = StatusBadgeMeta.fromStatus(job.status);
     return InkWell(
       onTap: () => _openJobDetail(job),
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: FlowGuardTheme.border),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        job.ticketNumber,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: FlowGuardTheme.navy,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: badge.background,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          badge.label,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: badge.foreground,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
                   Text(
                     job.problemCategory,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: FlowGuardTheme.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    job.addressInKano,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      color: FlowGuardTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    "${job.addressInKano} · ${job.ticketNumber}",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
                       color: FlowGuardTheme.mutedText,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: FlowGuardTheme.mutedText),
+            const SizedBox(width: 12),
+            Text(
+              badge.label,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: FlowGuardTheme.navy,
+              ),
+            ),
           ],
         ),
       ),
@@ -1071,60 +1247,87 @@ class _PlumberShellState extends State<PlumberShell> {
   }
 }
 
-class _DynamicCta {
-  final String title;
-  final String subtitle;
-  final String buttonLabel;
-  final VoidCallback onTap;
-  final bool secondaryStyle;
-
-  const _DynamicCta({
-    required this.title,
-    required this.subtitle,
-    required this.buttonLabel,
-    required this.onTap,
-    this.secondaryStyle = false,
-  });
-}
-
-class _StatTile extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _StatTile({required this.label, required this.value});
+class _PlumberHomeSkeleton extends StatelessWidget {
+  const _PlumberHomeSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: FlowGuardTheme.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: FlowGuardTheme.mutedText,
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        Container(
+          height: 220,
+          decoration: const BoxDecoration(
+            color: FlowGuardTheme.navy,
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Container(
+                width: 180,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: Colors.white12,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: 240,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: Colors.white10,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                width: double.infinity,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white12,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: List.generate(
+              3,
+              (_) => Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 170,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: FlowGuardTheme.border,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    Container(
+                      width: 64,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: FlowGuardTheme.border,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: FlowGuardTheme.navy,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

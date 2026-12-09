@@ -528,353 +528,78 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
     }
   }
 
+  int _stepIndex(String status) {
+    if (status == "completed" ||
+        status == "work_completed" ||
+        status == "awaiting_final_payment") {
+      return 3;
+    }
+    if (status == "in_progress" || status == "approved") return 2;
+    if (status == "inspection_required" ||
+        status == "quotation_submitted" ||
+        status == "quoted" ||
+        status == "awaiting_approval") {
+      return 1;
+    }
+    return 0;
+  }
+
+  String _initials(String? name) {
+    final parts = (name ?? "FG")
+        .trim()
+        .split(RegExp(r"\s+"))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return "FG";
+    if (parts.length == 1) {
+      return parts.first
+          .substring(0, parts.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
+    }
+    return "${parts.first[0]}${parts[1][0]}".toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final badge = StatusBadgeMeta.fromStatus(_job.status);
     final naira = NumberFormat("#,##0");
+    final showMap =
+        _job.status != "completed" && _job.status != "cancelled";
+    final stepIdx = _stepIndex(_job.status);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_job.ticketNumber),
-        actions: [
-          IconButton(
-            tooltip: "Refresh job",
-            onPressed: _loadJobDetails,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+      backgroundColor: FlowGuardTheme.surface,
+      appBar: showMap
+          ? null
+          : AppBar(
+              backgroundColor: FlowGuardTheme.surface,
+              foregroundColor: FlowGuardTheme.navy,
+              elevation: 0,
+              title: Text(
+                _job.ticketNumber,
+                style: const TextStyle(
+                  fontFamily: FlowGuardTheme.displayFont,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: "Refresh job",
+                  onPressed: _loadJobDetails,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const _PlumberJobSkeleton()
           : RefreshIndicator(
               onRefresh: _loadJobDetails,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+                padding: const EdgeInsets.only(bottom: 40),
                 children: [
-                  if (_loadError != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFFECACA)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _loadError!,
-                              style: const TextStyle(
-                                color: Color(0xFF991B1B),
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: _loadJobDetails,
-                            child: const Text("Retry"),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  // Header Card
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: FlowGuardTheme.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  if (showMap)
+                    Stack(
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _job.problemCategory,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: FlowGuardTheme.navy,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: badge.background,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                badge.label,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: badge.foreground,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.person_outline,
-                              size: 16,
-                              color: FlowGuardTheme.mutedText,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              _job.customerName ?? "Customer",
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: FlowGuardTheme.navy,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _job.priority == "urgent"
-                                    ? const Color(0xFFFEE2E2)
-                                    : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                _job.priority.toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: _job.priority == "urgent"
-                                      ? const Color(0xFF991B1B)
-                                      : FlowGuardTheme.mutedText,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              size: 16,
-                              color: FlowGuardTheme.mutedText,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                (_job.status == "completed" ||
-                                        _job.status == "cancelled")
-                                    ? "Customer location hidden after job completion for privacy."
-                                    : _job.addressInKano,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: FlowGuardTheme.mutedText,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _job.description,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
-                            color: FlowGuardTheme.navy,
-                          ),
-                        ),
-                        ..._job.photos
-                            .where((p) => VoiceNoteBubblePlayer.isAudioUrl(p))
-                            .map((v) => VoiceNoteBubblePlayer(rawUrl: v)),
-                        if (_job.photos
-                            .any((p) => !VoiceNoteBubblePlayer.isAudioUrl(p))) ...[
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            height: 82,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: _job.photos
-                                  .where(
-                                    (p) => !VoiceNoteBubblePlayer.isAudioUrl(p),
-                                  )
-                                  .length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(width: 8),
-                              itemBuilder: (_, idx) {
-                                final imgs = _job.photos
-                                    .where(
-                                      (p) =>
-                                          !VoiceNoteBubblePlayer.isAudioUrl(p),
-                                    )
-                                    .toList();
-                                return ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.network(
-                                    FlowGuardApiClient.authenticatedFileUrl(
-                                      imgs[idx],
-                                    ),
-                                    headers: FlowGuardApiClient.fileAuthHeaders(
-                                      FlowGuardApiClient.authenticatedFileUrl(
-                                        imgs[idx],
-                                      ),
-                                    ),
-                                    width: 82,
-                                    height: 82,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Container(
-                                      width: 82,
-                                      height: 82,
-                                      color: const Color(0xFFF1F5F9),
-                                      child: const Icon(Icons.image_outlined),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            if (_job.customerPhone != null &&
-                                _job.customerPhone!.isNotEmpty)
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 12,
-                                    ),
-                                  ),
-                                  onPressed: () => launchUrl(
-                                    Uri.parse("tel:${_job.customerPhone}"),
-                                  ),
-                                  icon: const Icon(Icons.phone_outlined, size: 18),
-                                  label: const Text(
-                                    "Call Customer",
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            if (_job.customerPhone != null &&
-                                _job.customerPhone!.isNotEmpty)
-                              const SizedBox(width: 10),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 12,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  widget.onOpenChat();
-                                },
-                                icon: const Icon(
-                                  Icons.chat_bubble_outline,
-                                  size: 18,
-                                ),
-                                label: const Text(
-                                  "Chat",
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  if (_job.status != "completed" &&
-                      _job.status != "cancelled") ...[
-                  // Embedded In-App Map & GPS Status
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: FlowGuardTheme.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              "Property & Route Map",
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: FlowGuardTheme.navy,
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _gpsError
-                                    ? const Color(0xFFFEE2E2)
-                                    : _tripState == "on_the_way"
-                                        ? const Color(0xFFD1FAE5)
-                                        : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                _tripState == "on_the_way"
-                                    ? "ON THE WAY"
-                                    : _tripState == "arrived"
-                                        ? "ARRIVED"
-                                        : "STANDBY",
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: _gpsError
-                                      ? const Color(0xFF991B1B)
-                                      : _tripState == "on_the_way"
-                                          ? const Color(0xFF065F46)
-                                          : FlowGuardTheme.navy,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _gpsMessage,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: _gpsError
-                                ? const Color(0xFFB91C1C)
-                                : FlowGuardTheme.mutedText,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
                         FlowGuardGoogleMap(
                           customerLat: _job.customerLat,
                           customerLng: _job.customerLng,
@@ -882,46 +607,416 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
                           plumberLng: _plumberLng,
                           plumberLabel: widget.plumberName,
                           routePoints: _routePoints,
-                          height: 240,
+                          height: _tripState == "on_the_way" ? 300 : 250,
                           allowFullscreen: true,
                           followMe: _tripState == "on_the_way",
                           enable3D: _tripState == "on_the_way",
                         ),
-                        if (_tripState == "on_the_way" &&
-                            _job.customerLat != null &&
-                            _job.customerLng != null) ...[
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: _openNavigationPage,
-                              icon: const Icon(Icons.navigation_rounded, size: 18),
-                              label: const Text(
-                                "Resume navigation",
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: FlowGuardTheme.navy,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                        SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                InkWell(
+                                  onTap: () => Navigator.of(context).pop(),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black26,
+                                          blurRadius: 8,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      color: FlowGuardTheme.navy,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: FlowGuardTheme.navy,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    _job.ticketNumber,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                  // Flat-row cream bottom sheet body
+                  Transform.translate(
+                    offset: Offset(0, showMap ? -20 : 0),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: FlowGuardTheme.surface,
+                        borderRadius: showMap
+                            ? const BorderRadius.vertical(
+                                top: Radius.circular(28),
+                              )
+                            : BorderRadius.zero,
+                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (showMap)
+                            Center(
+                              child: Container(
+                                width: 40,
+                                height: 4,
+                                margin: const EdgeInsets.only(bottom: 16),
+                                decoration: BoxDecoration(
+                                  color: FlowGuardTheme.border,
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
                               ),
                             ),
+
+                          if (_loadError != null) ...[
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: FlowGuardTheme.navy,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      "You're offline, your job is not. $_loadError",
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _loadJobDetails,
+                                    child: const Text(
+                                      "Retry",
+                                      style: TextStyle(
+                                        color: FlowGuardTheme.gold,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+
+                          // Hero title + status
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _job.problemCategory,
+                                  style: const TextStyle(
+                                    fontFamily: FlowGuardTheme.displayFont,
+                                    fontSize: 24,
+                                    height: 1.15,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.5,
+                                    color: FlowGuardTheme.navy,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                badge.label,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: FlowGuardTheme.mutedText,
+                                ),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _gpsMessage,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: _gpsError
+                                  ? const Color(0xFFB91C1C)
+                                  : FlowGuardTheme.mutedText,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // 4-segment progress line
+                          Row(
+                            children: List.generate(4, (idx) {
+                              return Expanded(
+                                child: Container(
+                                  height: 5,
+                                  margin: EdgeInsets.only(
+                                    right: idx < 3 ? 6 : 0,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: idx <= stepIdx
+                                        ? FlowGuardTheme.navy
+                                        : FlowGuardTheme.border,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+
+                          if (_tripState == "on_the_way" &&
+                              _job.customerLat != null &&
+                              _job.customerLng != null) ...[
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 46,
+                              child: OutlinedButton.icon(
+                                onPressed: _openNavigationPage,
+                                icon: const Icon(
+                                  Icons.navigation_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text("Resume turn-by-turn"),
+                              ),
+                            ),
+                          ],
+
+                          const SizedBox(height: 16),
+                          const Divider(color: FlowGuardTheme.border, height: 1),
+
+                          // Customer flat row
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: const BoxDecoration(
+                                    color: FlowGuardTheme.navy,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    _initials(_job.customerName),
+                                    style: const TextStyle(
+                                      fontFamily: FlowGuardTheme.displayFont,
+                                      color: FlowGuardTheme.gold,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _job.customerName ?? "Customer",
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 15,
+                                          color: FlowGuardTheme.ink,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        (_job.status == "completed" ||
+                                                _job.status == "cancelled")
+                                            ? "Address hidden after completion"
+                                            : _job.addressInKano,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: FlowGuardTheme.mutedText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () {
+                                    Navigator.pop(context);
+                                    widget.onOpenChat();
+                                  },
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: FlowGuardTheme.border,
+                                      ),
+                                      color: Colors.white,
+                                    ),
+                                    child: const Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 19,
+                                      color: FlowGuardTheme.navy,
+                                    ),
+                                  ),
+                                ),
+                                if (_job.customerPhone != null &&
+                                    _job.customerPhone!.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    onTap: () => launchUrl(
+                                      Uri.parse("tel:${_job.customerPhone}"),
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: FlowGuardTheme.navy,
+                                      ),
+                                      child: const Icon(
+                                        Icons.phone_outlined,
+                                        size: 19,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+
+                          const Divider(color: FlowGuardTheme.border, height: 1),
+
+                          // Issue & photos flat row
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "ISSUE",
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.6,
+                                    color: FlowGuardTheme.mutedText,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _job.description,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    height: 1.45,
+                                    color: FlowGuardTheme.ink,
+                                  ),
+                                ),
+                                ..._job.photos
+                                    .where(
+                                      (p) => VoiceNoteBubblePlayer.isAudioUrl(p),
+                                    )
+                                    .map((v) => VoiceNoteBubblePlayer(rawUrl: v)),
+                                if (_job.photos.any(
+                                  (p) => !VoiceNoteBubblePlayer.isAudioUrl(p),
+                                )) ...[
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    height: 82,
+                                    child: ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      itemCount: _job.photos
+                                          .where(
+                                            (p) =>
+                                                !VoiceNoteBubblePlayer.isAudioUrl(
+                                                  p,
+                                                ),
+                                          )
+                                          .length,
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(width: 8),
+                                      itemBuilder: (_, idx) {
+                                        final imgs = _job.photos
+                                            .where(
+                                              (p) => !VoiceNoteBubblePlayer
+                                                  .isAudioUrl(p),
+                                            )
+                                            .toList();
+                                        return ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          child: Image.network(
+                                            FlowGuardApiClient
+                                                .authenticatedFileUrl(
+                                              imgs[idx],
+                                            ),
+                                            headers: FlowGuardApiClient
+                                                .fileAuthHeaders(
+                                              FlowGuardApiClient
+                                                  .authenticatedFileUrl(
+                                                imgs[idx],
+                                              ),
+                                            ),
+                                            width: 82,
+                                            height: 82,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) =>
+                                                Container(
+                                              width: 82,
+                                              height: 82,
+                                              color: FlowGuardTheme.border,
+                                              child: const Icon(
+                                                Icons.image_outlined,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+
+                          const Divider(color: FlowGuardTheme.border, height: 1),
+                          const SizedBox(height: 16),
+
+                          // Single contextual workflow action / quotation builder
+                          _buildDynamicWorkflowCard(naira),
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                  ],
-
-                  const SizedBox(height: 16),
-
-                  // Contextual Next Action Section
-                  _buildDynamicWorkflowCard(naira),
                 ],
               ),
             ),
@@ -1692,5 +1787,53 @@ class _QuoteLineItemControllers {
     nameCtrl.dispose();
     qtyCtrl.dispose();
     priceCtrl.dispose();
+  }
+}
+
+class _PlumberJobSkeleton extends StatelessWidget {
+  const _PlumberJobSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        Container(height: 240, color: FlowGuardTheme.border),
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 200,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: FlowGuardTheme.border,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: 140,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: FlowGuardTheme.border,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                width: double.infinity,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: FlowGuardTheme.border,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
