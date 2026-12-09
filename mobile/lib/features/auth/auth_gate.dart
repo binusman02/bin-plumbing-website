@@ -144,7 +144,7 @@ class _RoleValidatedPortalState extends State<_RoleValidatedPortal> {
           setState(() {
             _checking = false;
             _statusMessage = role == "plumber"
-                ? "Please use the FlowGuard Technician app for plumber accounts."
+                ? "Plumbers: use the FlowGuard Technician app."
                 : "Please use the Admin Web Portal for administrator accounts.";
           });
         }
@@ -284,7 +284,7 @@ class _SignInScreenState extends State<SignInScreen> {
         final phone = _phoneController.text.trim();
         if (!identifier.contains("@")) {
           setState(() => _errorMessage =
-              "Create your account with an email address. You can sign in with your phone number afterwards.");
+              "Sign up with your email. Phone sign-in works after.");
           return;
         }
         if (fullName.length < 2 || phone.length < 10) {
@@ -299,7 +299,7 @@ class _SignInScreenState extends State<SignInScreen> {
         if (mounted) {
           setState(() {
             _infoMessage =
-                "Account created. Check your email to confirm if required, or sign in.";
+                "Account created. Check your email, then sign in.";
             _createAccountMode = false;
           });
         }
@@ -341,7 +341,7 @@ class _SignInScreenState extends State<SignInScreen> {
     if (!raw.contains("@")) {
       setState(
         () => _errorMessage =
-            "Please enter your registered email address to receive a password reset link.",
+            "Enter your email for a reset link.",
       );
       return;
     }

@@ -998,7 +998,7 @@ export default function CustomerPortalClient({
                     Need a plumber in Kano?
                   </h2>
                   <p className="mt-2 text-sm text-[#C9D3E0]">
-                    Get an upfront itemised quote before any work starts.
+                    Get a quote before any work starts.
                   </p>
                 </div>
                 <div className="pt-1">
@@ -1150,7 +1150,7 @@ export default function CustomerPortalClient({
             <div className="border-y border-[#E7DFD0] py-12 text-center">
               <p className="font-heading text-lg font-bold text-[#14213D]">No jobs yet</p>
               <p className="mt-1 text-sm text-[#6B6557]">
-                Book a reviewed plumber in Kano with upfront quotation approval.
+                Book a plumber in Kano.
               </p>
               <button
                 type="button"
@@ -1347,7 +1347,7 @@ export default function CustomerPortalClient({
               required
               value={feedbackMessage}
               onChange={(e) => setFeedbackMessage(e.target.value)}
-              placeholder="Tell us what went well or what needs attention..."
+              placeholder="What went well?"
               className="w-full rounded-[14px] border border-[#E7DFD0] bg-white p-3.5 text-base text-[#14213D]"
             />
             <button
@@ -1433,7 +1433,7 @@ export default function CustomerPortalClient({
           if (res.success) {
             if (res.message) setMessages((prev) => [...prev, res.message!]);
             setActionFeedback(
-              `Payment receipt uploaded for ${ticketNumber}. Admin has been notified.`
+              `Receipt sent for ${ticketNumber}.`
             );
             broadcastRealtimeEvent("data_sync", {
               entity: "payments",
@@ -1472,7 +1472,7 @@ export default function CustomerPortalClient({
               Leave a Review — {reviewTarget.ticket_number}
             </h3>
             <p className="mt-1 text-xs text-slate-500">
-              Your review will appear on our site once verified by our team.
+              Shown on our site after review.
             </p>
             <div className="mt-4">
               <label className="mb-1.5 block text-xs font-semibold text-slate-600">
@@ -1503,7 +1503,7 @@ export default function CustomerPortalClient({
                 rows={4}
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
-                placeholder="Share how the inspection, quotation, and repair went..."
+                placeholder="How did it go?"
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm"
               />
             </div>

@@ -67,14 +67,12 @@ export function getStatusMeta(status: string | null | undefined): {
   };
 }
 
+// Plumbers move a job through their own field steps only. Quote statuses are set by the
+// quote flow, "approved" by the customer, and "completed" by verified payment, so a
+// plumber must not be able to set any of those directly.
 export const PLUMBER_UPDATABLE_STATUSES = [
   "scheduled",
   "inspection_required",
-  "quotation_submitted",
-  "awaiting_approval",
-  "approved",
   "in_progress",
   "work_completed",
-  "awaiting_final_payment",
-  "completed",
 ] as const;

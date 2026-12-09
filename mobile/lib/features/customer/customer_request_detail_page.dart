@@ -207,10 +207,11 @@ class _CustomerRequestDetailPageState extends State<CustomerRequestDetailPage>
           .limit(1);
       if (rows.isNotEmpty && mounted) {
         final row = rows.first;
+        final status = row["verification_status"]?.toString() ?? "submitted";
         setState(() {
-          _paymentSubmitted = true;
-          _paymentStatus =
-              row["verification_status"]?.toString() ?? "submitted";
+          // A rejected proof must not block sending a new receipt.
+          _paymentSubmitted = status.toLowerCase() != "rejected";
+          _paymentStatus = status;
           _paymentMethod = row["payment_method"]?.toString();
           _paymentDate =
               (row["payment_date"] ?? row["created_at"])?.toString();

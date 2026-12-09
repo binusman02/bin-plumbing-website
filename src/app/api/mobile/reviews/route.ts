@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolvePortalActor } from "@/lib/portal-auth";
 import { getServiceSupabase } from "@/lib/supabase/admin";
+import { verifyTicketAccess } from "@/lib/chat-auth";
 
 export async function GET(request: Request) {
   try {
@@ -63,7 +64,8 @@ export async function POST(request: Request) {
       typeof body?.ticketNumber === "string" && body.ticketNumber.trim()
         ? body.ticketNumber.trim()
         : `GENERAL-${Date.now().toString(36).toUpperCase()}`;
-    const rating = Math.min(5, Math.max(1, Number(body?.rating) || 5));
+    // The column is an integer, so a half star (4.5) must be rounded before saving.
+    const rating = Math.min(5, Math.max(1, Math.round(Number(body?.rating) || 5)));
     const comment =
       typeof body?.comment === "string" && body.comment.trim()
         ? body.comment.trim()
@@ -77,18 +79,43 @@ export async function POST(request: Request) {
     let assignedPlumberId: string | null = null;
     let area = "Kano State";
 
-    if (!ticketNumber.startsWith("GENERAL-")) {
+    const isGeneral = ticketNumber.startsWith("GENERAL-");
+    if (!isGeneral) {
+      // Same rules as the web review: your own ticket, finished work, one review each.
+      const ctx = await verifyTicketAccess(actor, ticketNumber);
+      if (!ctx) {
+        return NextResponse.json(
+          { error: "You can only review your own service requests." },
+          { status: 403 }
+        );
+      }
       const { data: reqRow } = await supabase
         .from("service_requests")
-        .select("assigned_plumber_id, address_in_kano, category_slug")
-        .eq("ticket_number", ticketNumber)
+        .select("status, assigned_plumber_id, address, city_lga")
+        .eq("id", ctx.requestId)
         .maybeSingle();
-      if (reqRow) {
-        assignedPlumberId = reqRow.assigned_plumber_id
-          ? String(reqRow.assigned_plumber_id)
-          : null;
-        if (reqRow.address_in_kano) area = String(reqRow.address_in_kano);
+      if (!reqRow || !["completed", "work_completed"].includes(String(reqRow.status))) {
+        return NextResponse.json(
+          { error: "Reviews can only be sent after the work is done." },
+          { status: 409 }
+        );
       }
+      const { data: existing } = await supabase
+        .from("reviews")
+        .select("id")
+        .eq("ticket_number", ctx.ticketNumber)
+        .maybeSingle();
+      if (existing) {
+        return NextResponse.json(
+          { error: "You already reviewed this request." },
+          { status: 409 }
+        );
+      }
+      assignedPlumberId = reqRow.assigned_plumber_id
+        ? String(reqRow.assigned_plumber_id)
+        : null;
+      const place = String(reqRow.city_lga || reqRow.address || "").trim();
+      if (place) area = place;
     }
 
     const reviewId = `rev-${Date.now().toString(36)}-${Math.random()
@@ -106,7 +133,8 @@ export async function POST(request: Request) {
         service_category: serviceCategory,
         rating,
         comment,
-        status: "approved",
+        // Reviews are moderated before they are shown, like the web form.
+        status: "pending",
         created_at: nowIso,
         updated_at: nowIso,
       })
@@ -128,6 +156,7 @@ export async function POST(request: Request) {
         const { data: allRevs } = await supabase
           .from("reviews")
           .select("rating")
+          .eq("status", "approved")
           .in("ticket_number", pTickets);
         if (allRevs && allRevs.length > 0) {
           const avg =

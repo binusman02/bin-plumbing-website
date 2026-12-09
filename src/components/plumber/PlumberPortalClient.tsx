@@ -603,7 +603,7 @@ export default function PlumberPortalClient({
         setQuoteFeedback({
           type: "success",
           message:
-            "Quotation sent to the customer for approval. It will appear on your dashboard once approved.",
+            "Quote sent for approval.",
         });
         setLabourAmt("");
         setMaterialsAmt("");
@@ -792,10 +792,18 @@ export default function PlumberPortalClient({
     });
     setBusyAction("availability");
     try {
-      await togglePlumberAvailabilityAction(currentPlumber.id, next);
+      const res = await togglePlumberAvailabilityAction(currentPlumber.id, next);
+      if (!res?.success) throw new Error(res?.error || "Could not update availability.");
       if (!next && !hasActiveFieldJob) {
         await stopLocationSharingAction();
       }
+    } catch {
+      // The server did not change it, so put the switch (and everyone else's view) back.
+      setIsAvailable(!next);
+      broadcastRealtimeEvent("plumber_availability", {
+        plumberId: currentPlumber.id,
+        isAvailable: !next,
+      });
     } finally {
       setBusyAction((cur) => (cur === "availability" ? null : cur));
     }
@@ -1011,7 +1019,7 @@ export default function PlumberPortalClient({
                 {shouldShareGps && locationSharing.phase !== "active" && (
                   <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] bg-white/10 px-3.5 py-2 text-xs text-white/85">
                     <span>
-                      {locationSharing.message || "GPS needs attention to share your route."}
+                      {locationSharing.message || "Turn on GPS to share your route."}
                     </span>
                     <button
                       type="button"
@@ -1068,7 +1076,7 @@ export default function PlumberPortalClient({
                 </h2>
                 <p className="mt-1.5 text-sm text-white/75">
                   {isAvailable
-                    ? "No active job yet. New assignments in Kano will appear here."
+                    ? "No active job."
                     : "Switch online to receive nearby plumbing jobs."}
                 </p>
                 <div className="mt-5">

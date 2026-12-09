@@ -64,12 +64,17 @@ export function PlumberAuthView({
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthLoading(true);
-    const res = await requestPasswordResetAction(resetEmail);
-    setAuthLoading(false);
-    setResetMessage(
-      res.message ||
-        "If an account matches that email, a password reset link has been sent."
-    );
+    try {
+      const res = await requestPasswordResetAction(resetEmail);
+      setResetMessage(
+        res.message ||
+          "If an account matches that email, a password reset link has been sent."
+      );
+    } catch {
+      setResetMessage("Could not send the reset link. Please try again.");
+    } finally {
+      setAuthLoading(false);
+    }
   };
 
   if (

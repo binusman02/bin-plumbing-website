@@ -146,3 +146,47 @@ test("upload security: validates real magic bytes and rejects spoofed payloads",
   assert.equal(validateFileMagicBytes(spoofedHtmlAsJpg, ".jpg").valid, false);
   assert.equal(validateFileMagicBytes(spoofedHtmlAsJpg, ".pdf").valid, false);
 });
+
+test("real job statuses can be accepted and started (contacted, approved)", () => {
+  assert.equal(
+    validateJobTransition({
+      action: "accept",
+      currentStatus: "contacted",
+      hasApprovedQuotation: false,
+      hasAnyQuotation: false,
+      tripStarted: false,
+    }).allowed,
+    true
+  );
+  assert.equal(
+    validateJobTransition({
+      action: "start_work",
+      currentStatus: "approved",
+      hasApprovedQuotation: true,
+      hasAnyQuotation: true,
+      tripStarted: true,
+    }).allowed,
+    true
+  );
+  assert.equal(
+    validateJobTransition({
+      action: "complete_work",
+      currentStatus: "approved",
+      hasApprovedQuotation: true,
+      hasAnyQuotation: true,
+      tripStarted: true,
+    }).allowed,
+    true
+  );
+});
+
+test("work still cannot start while a quote is waiting for approval", () => {
+  const res = validateJobTransition({
+    action: "start_work",
+    currentStatus: "awaiting_approval",
+    hasApprovedQuotation: false,
+    hasAnyQuotation: true,
+    tripStarted: true,
+  });
+  assert.equal(res.allowed, false);
+});

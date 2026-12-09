@@ -339,7 +339,7 @@ class _TicketChatViewState extends State<TicketChatView> {
                               Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 28),
                                 child: Text(
-                                  "No conversations yet. Submit or accept a plumbing request to chat with your technician or support.",
+                                  "No chats yet.",
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: FlowGuardTheme.mutedText,

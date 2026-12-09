@@ -1252,7 +1252,7 @@ class _CustomerRequestsTab extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          "Book a reviewed plumber in Kano with upfront quotation approval.",
+                          "Book a plumber in Kano.",
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               fontSize: 13.5, color: FlowGuardTheme.mutedText),

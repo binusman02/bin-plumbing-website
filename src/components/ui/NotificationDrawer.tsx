@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -63,6 +63,12 @@ export function NotificationDrawer({
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
+  // Keep the latest callback in a ref so a parent's inline function does not restart the fetch loop.
+  const unreadCallbackRef = useRef(onUnreadCountChange);
+  useEffect(() => {
+    unreadCallbackRef.current = onUnreadCountChange;
+  }, [onUnreadCountChange]);
+
   const loadNotifications = useCallback(
     async (append = false, currentCount = 0) => {
       if (append) {
@@ -112,7 +118,7 @@ export function NotificationDrawer({
         setHasMore(Boolean(data.hasMore));
         if (typeof data.unreadCount === "number") {
           setDbUnreadCount(data.unreadCount);
-          onUnreadCountChange?.(data.unreadCount);
+          unreadCallbackRef.current?.(data.unreadCount);
         }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Failed to load notifications.");
@@ -121,7 +127,7 @@ export function NotificationDrawer({
         setLoadingMore(false);
       }
     },
-    [role, onUnreadCountChange]
+    [role]
   );
 
   useEffect(() => {

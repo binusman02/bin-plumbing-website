@@ -26,7 +26,7 @@ All code-level and migration-level repairs have been implemented and verified wi
 | H2 | High | Upload Security | `src/lib/security.ts`, `src/app/api/chat/upload/route.ts` | `validateUploadFile` checked only extension and client MIME type, not actual file magic bytes. | **Repaired** |
 | H3 | High | Legacy Ownership | `src/lib/chat-auth.ts`, `20261123_security_hardening_and_backfill.sql` | Legacy `service_requests` with `NULL` `customer_id`/`assigned_plumber_id` relied on phone/name fallbacks. | **Migration backfill added** |
 | H4 | High | Flutter Release Signing | `mobile/android/app/build.gradle.kts` | `buildTypes.release` used `signingConfigs.getByName("debug")`. | **Repaired** (fails release builds if keystore missing) |
-| H5 | High | Migration Docs & Lint | `supabase/FLOWGUARD_DATABASE_MIGRATION_GUIDE.md`, `eslint.config.mjs` | Missing chronological guide for all 19 migrations; ESLint scanned `mobile/build/`. | **Repaired** |
+| H5 | High | Migration Docs & Lint | `supabase/FLOWGUARD_DATABASE_MIGRATION_GUIDE.md`, `eslint.config.mjs` | Missing chronological guide for all 20 migrations; ESLint scanned `mobile/build/`. | **Repaired** |
 
 ---
 

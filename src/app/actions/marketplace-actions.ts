@@ -522,11 +522,13 @@ export async function submitQuotationAction(data: {
       return { success: false, error: "Unauthorized. Sign in as an approved assigned technician." };
     }
 
+    let verifiedTicket: { requestId: string; ticketNumber: string } | null = null;
     if (plumberActor) {
       const ticketCtx = await verifyTicketAccess(plumberActor, data.ticketNumber || data.requestId);
       if (!ticketCtx) {
         return { success: false, error: "You are not assigned to this service request." };
       }
+      verifiedTicket = { requestId: ticketCtx.requestId, ticketNumber: ticketCtx.ticketNumber };
     }
 
     const verifiedPlumberId = admin ? data.plumberId : plumberActor!.id;
@@ -534,6 +536,10 @@ export async function submitQuotationAction(data: {
 
     const quotation = await submitStructuredQuotation({
       ...data,
+      // A plumber's request/ticket ids come from the verified assignment, never from the
+      // payload, and only an admin may flag a small job (it lowers the commission).
+      ...(verifiedTicket ?? {}),
+      ...(admin ? {} : { isSmallJob: undefined, smallJobReason: undefined }),
       plumberId: verifiedPlumberId,
       plumberName: verifiedPlumberName,
       actorRole: admin ? "admin" : "plumber",

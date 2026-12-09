@@ -1039,7 +1039,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
             Expanded(
               child: Text(
                 _job.status == "completed"
-                    ? "Job closed and verified. Earnings reflected in your Earnings tab."
+                    ? "Closed. Payout recorded."
                     : "This service request was cancelled.",
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
@@ -1058,7 +1058,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
       return _actionCard(
         title: "New Job Assignment",
         subtitle:
-            "Review the customer's address and issue above, then accept to schedule.",
+            "Review the job, then accept.",
         buttonLabel: "Accept Assignment",
         onPressed: _busy ? null : () => _performAction("accept"),
       );
@@ -1070,7 +1070,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
       return _actionCard(
         title: "Ready to Travel",
         subtitle:
-            "Start your trip to share live GPS tracking with the customer until arrival.",
+            "Start trip to share your live location.",
         buttonLabel: "Start Trip",
         onPressed: _busy ? null : _handleStartTrip,
       );
@@ -1080,7 +1080,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
       return _actionCard(
         title: "En Route to Property",
         subtitle:
-            "Your live location is visible to the customer. Tap below once you arrive on site.",
+            "The customer can see you. Tap when you arrive.",
         buttonLabel: "Arrived at Property",
         onPressed: _busy ? null : _handleArrived,
       );
@@ -1148,7 +1148,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
       return _actionCard(
         title: "Quotation Approved",
         subtitle:
-            "Customer approved the quotation. Begin the plumbing repair now.",
+            "Quote approved. Start work.",
         buttonLabel: "Start Work",
         onPressed: _busy ? null : () => _performAction("start_work"),
       );
@@ -1175,7 +1175,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
             ),
             const SizedBox(height: 6),
             const Text(
-              "Upload before/after photos of the completed repair, then mark work complete.",
+              "Add before and after photos, then finish.",
               style: TextStyle(fontSize: 12, color: FlowGuardTheme.mutedText),
             ),
             const SizedBox(height: 12),
@@ -1251,7 +1251,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
         border: Border.all(color: FlowGuardTheme.border),
       ),
       child: const Text(
-        "Work marked complete. Awaiting payment verification and final closure.",
+        "Done. Waiting for payment check.",
         style: TextStyle(
           fontWeight: FontWeight.w700,
           color: FlowGuardTheme.navy,

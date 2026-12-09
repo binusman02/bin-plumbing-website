@@ -22,6 +22,22 @@ export interface JobTransitionResult {
 
 const TERMINAL_STATUSES = new Set(["completed", "cancelled"]);
 
+// Statuses a job really has before work begins. "contacted" is what an admin
+// assignment sets, and "quotation_submitted"/"awaiting_approval"/"approved" are what
+// the quote flow sets, so the plumber's actions must accept them (the old rules only
+// knew "qualified"/"assigned", which are never written, so real jobs hit a 409).
+const PRE_WORK_STATUSES = [
+  "new",
+  "contacted",
+  "qualified",
+  "assigned",
+  "scheduled",
+  "inspection_required",
+  "quotation_submitted",
+  "awaiting_approval",
+  "approved",
+];
+
 export function validateJobTransition(input: JobTransitionInput): JobTransitionResult {
   const status = String(input.currentStatus || "new").toLowerCase().trim();
 
@@ -37,7 +53,7 @@ export function validateJobTransition(input: JobTransitionInput): JobTransitionR
       if (status === "scheduled") {
         return { allowed: true, idempotent: true, nextStatus: "scheduled" };
       }
-      if (!["new", "qualified", "assigned"].includes(status)) {
+      if (!["new", "contacted", "qualified", "assigned", "inspection_required"].includes(status)) {
         return {
           allowed: false,
           error: `Job cannot be accepted from status '${status}'.`,
@@ -50,7 +66,7 @@ export function validateJobTransition(input: JobTransitionInput): JobTransitionR
       if (input.tripStarted) {
         return { allowed: true, idempotent: true };
       }
-      if (!["assigned", "scheduled", "in_progress"].includes(status)) {
+      if (![...PRE_WORK_STATUSES, "in_progress"].includes(status)) {
         return {
           allowed: false,
           error: `Cannot start trip from status '${status}'.`,
@@ -73,7 +89,7 @@ export function validateJobTransition(input: JobTransitionInput): JobTransitionR
       if (status === "in_progress") {
         return { allowed: true, idempotent: true, nextStatus: "in_progress" };
       }
-      if (!["assigned", "scheduled"].includes(status)) {
+      if (!PRE_WORK_STATUSES.includes(status)) {
         return {
           allowed: false,
           error: `Work cannot be started from status '${status}'.`,
@@ -92,7 +108,8 @@ export function validateJobTransition(input: JobTransitionInput): JobTransitionR
       if (status === "work_completed" || status === "awaiting_final_payment") {
         return { allowed: true, idempotent: true, nextStatus: "work_completed" };
       }
-      if (status !== "in_progress") {
+      // "approved" covers a quote revised and re-approved while the work was under way.
+      if (status !== "in_progress" && status !== "approved") {
         return {
           allowed: false,
           error: "Work must be started ('in_progress') before marking complete.",

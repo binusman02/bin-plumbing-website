@@ -665,10 +665,13 @@ export function CustomerRequestDrawer({
           </div>
         </div>
       </div>
-      <QuotationPreviewModal
-        quote={previewQuote}
-        onClose={() => setPreviewQuote(null)}
-      />
+      {/* The preview sits inside the drawer overlay; stop its clicks from closing the drawer. */}
+      <div onClick={(e) => e.stopPropagation()}>
+        <QuotationPreviewModal
+          quote={previewQuote}
+          onClose={() => setPreviewQuote(null)}
+        />
+      </div>
     </div>
   );
 }

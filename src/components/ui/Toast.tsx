@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 
 export type ToastTone = "success" | "error" | "info";
@@ -19,11 +19,15 @@ const TONE_STYLES: Record<ToastTone, string> = {
 };
 
 export function Toast({ message, tone = "info", onDismiss, durationMs = 4500 }: ToastProps) {
+  const dismissRef = useRef(onDismiss);
+  useEffect(() => {
+    dismissRef.current = onDismiss;
+  }, [onDismiss]);
   useEffect(() => {
     if (!message || durationMs <= 0) return;
-    const id = window.setTimeout(onDismiss, durationMs);
+    const id = window.setTimeout(() => dismissRef.current(), durationMs);
     return () => window.clearTimeout(id);
-  }, [message, durationMs, onDismiss]);
+  }, [message, durationMs]);
 
   if (!message) return null;
 

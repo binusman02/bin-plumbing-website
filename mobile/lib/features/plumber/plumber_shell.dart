@@ -313,7 +313,7 @@ class _PlumberShellState extends State<PlumberShell> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    "Payouts & receipts",
+                    "Payouts",
                     style: TextStyle(
                       fontFamily: FlowGuardTheme.displayFont,
                       fontSize: 20,
@@ -379,8 +379,8 @@ class _PlumberShellState extends State<PlumberShell> {
                                       const SizedBox(height: 2),
                                       Text(
                                         (row["approved"] as bool)
-                                            ? "Verified · Print receipt"
-                                            : "Pending · Print receipt",
+                                            ? "Verified"
+                                            : "Pending",
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: FlowGuardTheme.mutedText,
@@ -430,7 +430,7 @@ class _PlumberShellState extends State<PlumberShell> {
     final ticket = row["ticket"] as String;
     final amount = "₦${naira.format(row["amount"] as double)}";
     final status =
-        (row["approved"] as bool) ? "Approved / Payable" : "Pending Approval";
+        (row["approved"] as bool) ? "Verified" : "Pending";
     final created = (row["created_at"] as String).split("T").first;
     final receiptText =
         "FLOWGUARD PLUMBING PAYOUT RECEIPT\nTicket: $ticket\nTechnician: $_plumberName\nAmount: $amount\nStatus: $status\nDate: $created";

@@ -89,11 +89,17 @@ export async function PATCH(request: Request) {
     const supabase = getServiceSupabase();
     const { data: q } = await supabase
       .from("quotations")
-      .select("ticket_number")
+      .select("ticket_number, customer_approval_status")
       .eq("id", quotationId)
       .maybeSingle();
     if (!q) {
       return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
+    }
+    if (q.customer_approval_status && q.customer_approval_status !== "pending") {
+      return NextResponse.json(
+        { error: "This quotation has already been decided." },
+        { status: 409 }
+      );
     }
 
     const ctx = await verifyTicketAccess(actor, String(q.ticket_number));

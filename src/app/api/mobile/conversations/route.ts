@@ -1,3 +1,4 @@
+import { verifyTicketAccess } from "@/lib/chat-auth";
 import { NextResponse } from "next/server";
 import { resolvePortalActor } from "@/lib/portal-auth";
 import { listOwnedConversationsForActor } from "@/lib/conversations";
@@ -41,10 +42,16 @@ export async function POST(request: Request) {
       );
     }
 
+    // Only people who belong to the ticket may mark its messages read.
+    const ctx = await verifyTicketAccess(actor, ticketNumber);
+    if (!ctx) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const updated = await markTicketMessagesReadForActor({
       actorId: actor.id,
       actorRole: actor.role,
-      ticketNumber,
+      ticketNumber: ctx.ticketNumber,
     });
 
     return NextResponse.json({ success: true, updated });

@@ -120,7 +120,7 @@ class FlowGuardProfileView extends StatelessWidget {
             ),
             SizedBox(height: 8),
             Text(
-              "FlowGuard Plumbing Enterprises delivers trusted residential and commercial plumbing repairs, installations, and emergency dispatch across Kano State, Nigeria.",
+              "Trusted plumbing repairs, installations and emergency dispatch across Kano State.",
               style: TextStyle(
                 fontSize: 13.5,
                 height: 1.5,
@@ -936,7 +936,7 @@ class _CustomerRateCompanyPageState extends State<CustomerRateCompanyPage> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  "Tell us about your experience with our plumbing services in Kano.",
+                  "How was your experience?",
                   style: TextStyle(
                     fontSize: 12.5,
                     color: FlowGuardTheme.mutedText,
@@ -1167,7 +1167,7 @@ class _PlumberReviewsPageState extends State<PlumberReviewsPage> {
                   border: Border.all(color: FlowGuardTheme.border),
                 ),
                 child: const Text(
-                  "No customer reviews have been submitted for your completed jobs yet.",
+                  "No reviews yet.",
                   textAlign: TextAlign.center,
                   style: TextStyle(color: FlowGuardTheme.mutedText),
                 ),

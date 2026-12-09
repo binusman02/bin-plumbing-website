@@ -75,7 +75,7 @@ export default function FinancialsManagerClient({
   const [transactionRef, setTransactionRef] = useState("");
   const [notes, setNotes] = useState("");
 
-  const commissionRate = settings.commission_default_rate || 20;
+  const commissionRate = settings.commission_default_rate ?? 20;
 
   const labourNum = Number(labourPortion) || 0;
   const materialsNum = Number(materialsPortion) || 0;
@@ -115,15 +115,21 @@ export default function FinancialsManagerClient({
 
   const handleTicketSelect = (ticket: string) => {
     setSelectedTicket(ticket);
-    const quote = quotations.find((q) => q.ticket_number === ticket);
+    const ticketQuotes = quotations.filter((q) => q.ticket_number === ticket);
+    // The approved quote is what the customer agreed to; otherwise use the newest one.
+    const quote =
+      ticketQuotes.find((q) => q.customer_approval_status === "approved") ||
+      [...ticketQuotes].sort((a, b) =>
+        String(b.created_at || "").localeCompare(String(a.created_at || ""))
+      )[0];
     const req = requests.find((r) => r.ticket_number === ticket);
     if (req) {
       setCustomerName(req.customer_name || "Customer");
     }
-    if (quote) {
-      setLabourPortion(String(quote.labour_charge || 0));
-      setMaterialsPortion(String(quote.materials_cost || 0));
-    }
+    // Always reset, so a previous ticket's amounts never carry over.
+    setLabourPortion(String(quote?.labour_charge || 0));
+    setMaterialsPortion(String((quote?.materials_cost || 0) + (quote?.transport_charge || 0)));
+    setOtherCharges(String(quote?.other_charges || 0));
   };
 
   const handleRecordPayment = (e: React.FormEvent) => {
@@ -509,7 +515,15 @@ export default function FinancialsManagerClient({
         const editLabourNum = Math.max(0, Number(editLabour) || 0);
         const editMaterialsNum = Math.max(0, Number(editMaterials) || 0);
         const editCommissionNum = Math.round((editLabourNum * commissionRate) / 100);
-        const editTotalNum = editLabourNum + editMaterialsNum;
+        // Other charges are saved only inside the total, so keep whatever the saved total
+        // already holds beyond labour and materials. Otherwise any edit would drop them.
+        const savedOtherNum = Math.max(
+          0,
+          (Number(selectedPayment.total_payment) || 0) -
+            (Number(selectedPayment.labour_portion) || 0) -
+            (Number(selectedPayment.materials_portion) || 0)
+        );
+        const editTotalNum = editLabourNum + editMaterialsNum + savedOtherNum;
         const editPlumberPayableNum = Math.max(0, editTotalNum - editCommissionNum);
 
         const handleSavePaymentChanges = (e: React.FormEvent) => {

@@ -30,20 +30,33 @@ export function PaymentHistoryDrawer({
   const isPlumber = role === "plumber";
   const title = isPlumber ? "Payouts" : "Payments";
 
+  const esc = (value: unknown) =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  const closeAll = () => {
+    setSelectedPayment(null);
+    onClose();
+  };
+
   const handlePrint = (payment: PaymentRecord) => {
     const win = window.open("", "_blank", "width=720,height=900");
     if (!win) {
       window.print();
       return;
     }
-    const statusLabel = getStatusMeta(payment.verification_status).label;
+    const statusLabel = esc(getStatusMeta(payment.verification_status).label);
+    const isPaid = ['verified', 'confirmed'].includes(String(payment.verification_status));
     const dateText = formatDateTime(payment.payment_date || payment.created_at);
     const amountShown = isPlumber ? payment.plumber_payable : payment.total_payment;
     const html = `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>FlowGuard Receipt — ${payment.ticket_number}</title>
+  <title>FlowGuard Receipt — ${esc(payment.ticket_number)}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; color: #14213D; background: #fff; margin: 0; padding: 32px; }
     .card { max-width: 600px; margin: 0 auto; border: 1px solid #E7DFD0; border-radius: 16px; overflow: hidden; }
@@ -74,18 +87,18 @@ export function PaymentHistoryDrawer({
     </div>
     <div class="body">
       <div class="hero">
-        <div class="hero-label">${isPlumber ? "Net Technician Payout" : "Official Payment Receipt"}</div>
+        <div class="hero-label">${isPlumber ? (isPaid ? "Net payout" : "Payout pending") : isPaid ? "Payment receipt" : "Payment pending"}</div>
         <div class="hero-val">${formatNGN(amountShown)}</div>
       </div>
-      <div class="row"><span class="label">Ticket</span><span class="val">${payment.ticket_number}</span></div>
-      <div class="row"><span class="label">${isPlumber ? "Technician" : "Customer"}</span><span class="val">${actorName}</span></div>
+      <div class="row"><span class="label">Ticket</span><span class="val">${esc(payment.ticket_number)}</span></div>
+      <div class="row"><span class="label">${isPlumber ? "Technician" : "Customer"}</span><span class="val">${esc(actorName)}</span></div>
       <div class="row"><span class="label">Date</span><span class="val">${dateText}</span></div>
-      <div class="row"><span class="label">Method</span><span class="val">${(payment.payment_method || "bank_transfer").replace(/_/g, " ")}</span></div>
-      ${payment.transaction_ref ? `<div class="row"><span class="label">Reference</span><span class="val">${payment.transaction_ref}</span></div>` : ""}
+      <div class="row"><span class="label">Method</span><span class="val">${esc((payment.payment_method || "bank_transfer").replace(/_/g, " "))}</span></div>
+      ${payment.transaction_ref ? `<div class="row"><span class="label">Reference</span><span class="val">${esc(payment.transaction_ref)}</span></div>` : ""}
       <div class="row"><span class="label">Labour</span><span class="val">${formatNGN(payment.labour_portion)}</span></div>
       <div class="row"><span class="label">Materials</span><span class="val">${formatNGN(payment.materials_portion)}</span></div>
       ${isPlumber ? `<div class="row"><span class="label">Platform commission</span><span class="val">-${formatNGN(payment.company_commission)}</span></div>` : ""}
-      <div class="row"><span class="label">${isPlumber ? "Net payout" : "Total paid"}</span><span class="val">${formatNGN(amountShown)}</span></div>
+      <div class="row"><span class="label">${isPlumber ? "Net payout" : isPaid ? "Total paid" : "Total due"}</span><span class="val">${formatNGN(amountShown)}</span></div>
     </div>
     <div class="foot">FlowGuard Plumbing Enterprises · Official Receipt</div>
   </div>
@@ -105,7 +118,7 @@ export function PaymentHistoryDrawer({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={selectedPayment ? () => setSelectedPayment(null) : onClose}
+              onClick={selectedPayment ? () => setSelectedPayment(null) : closeAll}
               aria-label="Back"
               className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E7DFD0] bg-white text-[#0B1F3A]"
             >
@@ -124,7 +137,7 @@ export function PaymentHistoryDrawer({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeAll}
             aria-label="Close"
             className="flex h-11 w-11 items-center justify-center rounded-full text-[#6B6557] hover:text-[#0B1F3A]"
           >
