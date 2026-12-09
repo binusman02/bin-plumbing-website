@@ -3,10 +3,13 @@ import "package:supabase_flutter/supabase_flutter.dart";
 import "package:url_launcher/url_launcher.dart";
 import "package:flowguard_plumbing/core/api_client.dart";
 import "package:flowguard_plumbing/core/app_flavor.dart";
+import "package:flowguard_plumbing/core/app_state_badges.dart";
 import "package:flowguard_plumbing/core/google_services.dart";
+import "package:flowguard_plumbing/core/presence_service.dart";
 import "package:flowguard_plumbing/core/supabase_config.dart";
 import "package:flowguard_plumbing/features/customer/customer_shell.dart";
 import "package:flowguard_plumbing/features/plumber/plumber_shell.dart";
+import "package:flowguard_plumbing/features/shared/notifications_sheet.dart";
 import "package:flowguard_plumbing/theme/app_theme.dart";
 
 class AuthGate extends StatelessWidget {
@@ -25,6 +28,13 @@ class AuthGate extends StatelessWidget {
             snapshot.data?.session ?? SupabaseConfig.client.auth.currentSession;
 
         if (session == null) {
+          // However the session ended, stop presence and forget the last person's data.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            PresenceService.instance.stop();
+            clearNotificationCentreCache();
+            AppStateBadges.unreadMessagesCount.value = 0;
+            AppStateBadges.unreadNotificationsCount.value = 0;
+          });
           return const SignInScreen();
         }
 
@@ -288,7 +298,8 @@ class _SignInScreenState extends State<SignInScreen> {
           return;
         }
         if (fullName.length < 2 || phone.length < 10) {
-          setState(() => _errorMessage = "Enter your full name and phone number.");
+          setState(
+              () => _errorMessage = "Enter your full name and phone number.");
           return;
         }
         await SupabaseConfig.client.auth.signUp(
@@ -298,8 +309,7 @@ class _SignInScreenState extends State<SignInScreen> {
         );
         if (mounted) {
           setState(() {
-            _infoMessage =
-                "Account created. Check your email, then sign in.";
+            _infoMessage = "Account created. Check your email, then sign in.";
             _createAccountMode = false;
           });
         }
@@ -340,8 +350,7 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     if (!raw.contains("@")) {
       setState(
-        () => _errorMessage =
-            "Enter your email for a reset link.",
+        () => _errorMessage = "Enter your email for a reset link.",
       );
       return;
     }
@@ -353,11 +362,13 @@ class _SignInScreenState extends State<SignInScreen> {
     try {
       await SupabaseConfig.client.auth.resetPasswordForEmail(raw.toLowerCase());
       if (mounted) {
-        setState(() => _infoMessage = "If an account exists, a reset link was sent.");
+        setState(() =>
+            _infoMessage = "If an account exists, a reset link was sent.");
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _infoMessage = "If an account exists, a reset link was sent.");
+        setState(() =>
+            _infoMessage = "If an account exists, a reset link was sent.");
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -376,7 +387,8 @@ class _SignInScreenState extends State<SignInScreen> {
       if (mounted) setState(() => _errorMessage = err.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _errorMessage = "Google sign-in failed. Please try again.");
+        setState(
+            () => _errorMessage = "Google sign-in failed. Please try again.");
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -557,7 +569,9 @@ class _SignInScreenState extends State<SignInScreen> {
                               width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(_createAccountMode ? "Create Account" : "Sign In"),
+                          : Text(_createAccountMode
+                              ? "Create Account"
+                              : "Sign In"),
                     ),
                     if (!AppFlavorConfig.isTechnician) ...[
                       const SizedBox(height: 12),
@@ -627,7 +641,8 @@ class _SignInScreenState extends State<SignInScreen> {
                       TextButton(
                         onPressed: () {
                           launchUrl(
-                            Uri.parse("${SupabaseConfig.webBaseUrl}/join-as-plumber"),
+                            Uri.parse(
+                                "${SupabaseConfig.webBaseUrl}/join-as-plumber"),
                             mode: LaunchMode.externalApplication,
                           );
                         },
@@ -663,7 +678,8 @@ class _MissingConfigScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.settings_outlined, size: 52, color: FlowGuardTheme.navy),
+                Icon(Icons.settings_outlined,
+                    size: 52, color: FlowGuardTheme.navy),
                 SizedBox(height: 16),
                 Text(
                   "Supabase Config Required",

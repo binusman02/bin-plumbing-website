@@ -583,7 +583,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
         "fullName": _nameCtrl.text.trim(),
         "phone": _phoneCtrl.text.trim(),
         "email": _emailCtrl.text.trim(),
-        "address": _addressCtrl.text.trim(),
+        // The "Kano State, Nigeria" placeholder must not be saved as a real address.
+        if (!(widget.location.trim() == "Kano State, Nigeria" &&
+            _addressCtrl.text.trim() == "Kano State, Nigeria"))
+          "address": _addressCtrl.text.trim(),
         if (widget.role == "plumber") ...{
           "bankName": _bankNameCtrl.text.trim(),
           "accountNumber": _accountNoCtrl.text.trim(),

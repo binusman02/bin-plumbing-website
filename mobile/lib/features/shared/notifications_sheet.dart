@@ -77,8 +77,9 @@ class _NotificationsButtonState extends State<NotificationsButton> {
   }
 
   void _handleTap(RemoteMessage msg) {
-    final link = (msg.data["link"] ?? msg.data["destination"] ?? msg.data["url"])
-        ?.toString();
+    final link =
+        (msg.data["link"] ?? msg.data["destination"] ?? msg.data["url"])
+            ?.toString();
     _refreshCount();
     widget.onNavigateLink?.call(link);
   }
@@ -164,6 +165,10 @@ class _NotificationCentreSheet extends StatefulWidget {
   State<_NotificationCentreSheet> createState() =>
       _NotificationCentreSheetState();
 }
+
+/// Forget cached notifications (called on sign-out so the next person never sees them).
+void clearNotificationCentreCache() =>
+    _NotificationCentreSheetState._cachedByRole.clear();
 
 class _NotificationCentreSheetState extends State<_NotificationCentreSheet> {
   static final Map<String, List<NotificationItem>> _cachedByRole = {};
@@ -288,7 +293,8 @@ class _NotificationCentreSheetState extends State<_NotificationCentreSheet> {
                                 : const Color(0xFFFFFBEB),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
-                              side: const BorderSide(color: FlowGuardTheme.border),
+                              side: const BorderSide(
+                                  color: FlowGuardTheme.border),
                             ),
                             title: Text(
                               item.title,

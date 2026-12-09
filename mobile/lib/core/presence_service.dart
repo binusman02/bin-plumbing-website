@@ -14,9 +14,12 @@ class PresenceService with WidgetsBindingObserver {
 
   final ValueNotifier<Set<String>> onlineRoles = ValueNotifier<Set<String>>({});
   final ValueNotifier<Set<String>> onlineKeys = ValueNotifier<Set<String>>({});
-  final ValueNotifier<Set<String>> onlineAdminIds = ValueNotifier<Set<String>>({});
-  final ValueNotifier<Set<String>> onlinePlumberIds = ValueNotifier<Set<String>>({});
-  final ValueNotifier<Set<String>> onlineCustomerIds = ValueNotifier<Set<String>>({});
+  final ValueNotifier<Set<String>> onlineAdminIds =
+      ValueNotifier<Set<String>>({});
+  final ValueNotifier<Set<String>> onlinePlumberIds =
+      ValueNotifier<Set<String>>({});
+  final ValueNotifier<Set<String>> onlineCustomerIds =
+      ValueNotifier<Set<String>>({});
   final ValueNotifier<int> stateVersion = ValueNotifier<int>(0);
 
   /// ticketNumber -> name of the person currently typing (from realtime broadcasts).
@@ -263,15 +266,11 @@ class PresenceService with WidgetsBindingObserver {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
     WidgetsBinding.instance.removeObserver(this);
+    // Take what we are shutting down and clear our fields first. start() does not wait for
+    // stop(), so a new session must never find (and then lose) the old one's state.
     final r = _role;
-    await _untrackOffline();
-    try {
-      await _channel?.unsubscribe();
-    } catch (_) {}
+    final ch = _channel;
     _channel = null;
-    if (r != null) {
-      FlowGuardApiClient.sendPresenceOffline(role: r).catchError((_) {});
-    }
     _role = null;
     _actorId = null;
     onlineRoles.value = {};
@@ -279,6 +278,16 @@ class PresenceService with WidgetsBindingObserver {
     onlineAdminIds.value = {};
     onlinePlumberIds.value = {};
     onlineCustomerIds.value = {};
+    typingByTicket.value = {};
     stateVersion.value += 1;
+    try {
+      await ch?.untrack();
+    } catch (_) {}
+    try {
+      await ch?.unsubscribe();
+    } catch (_) {}
+    if (r != null) {
+      FlowGuardApiClient.sendPresenceOffline(role: r).catchError((_) {});
+    }
   }
 }

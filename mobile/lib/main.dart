@@ -7,7 +7,11 @@ import "package:flowguard_plumbing/theme/app_theme.dart";
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseConfig.initialize();
-  await GoogleServicesBootstrap.initialize();
+  // Never hold the first screen hostage to a permission prompt or a slow push-token request.
+  await GoogleServicesBootstrap.initialize().timeout(
+    const Duration(seconds: 5),
+    onTimeout: () {},
+  );
   runApp(const FlowGuardApp());
 }
 

@@ -95,6 +95,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
   }
 
   Future<void> _loadJobDetails() async {
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _loadError = null;
@@ -223,7 +224,20 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
     return true;
   }
 
+  bool _gpsStarting = false;
+
+  /// Overlapping calls (refresh, pull-to-refresh, an action) must not each open a stream.
   Future<void> _startGpsStream() async {
+    if (_gpsStarting) return;
+    _gpsStarting = true;
+    try {
+      await _startGpsStreamOnce();
+    } finally {
+      _gpsStarting = false;
+    }
+  }
+
+  Future<void> _startGpsStreamOnce() async {
     final ok = await _ensureLocationPermission();
     if (!ok || _disposed || !mounted) return;
 
@@ -318,8 +332,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
         _plumberLat = pos.latitude;
         _plumberLng = pos.longitude;
         _gpsError = false;
-        _gpsMessage =
-            "Live GPS active (${pos.accuracy.round()}m accuracy)";
+        _gpsMessage = "Live GPS active (${pos.accuracy.round()}m accuracy)";
       });
     }
     final now = DateTime.now();
@@ -563,8 +576,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
   Widget build(BuildContext context) {
     final badge = StatusBadgeMeta.fromStatus(_job.status);
     final naira = NumberFormat("#,##0");
-    final showMap =
-        _job.status != "completed" && _job.status != "cancelled";
+    final showMap = _job.status != "completed" && _job.status != "cancelled";
     final stepIdx = _stepIndex(_job.status);
 
     return Scaffold(
@@ -809,7 +821,8 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
                           ],
 
                           const SizedBox(height: 16),
-                          const Divider(color: FlowGuardTheme.border, height: 1),
+                          const Divider(
+                              color: FlowGuardTheme.border, height: 1),
 
                           // Customer flat row
                           Padding(
@@ -915,7 +928,8 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
                             ),
                           ),
 
-                          const Divider(color: FlowGuardTheme.border, height: 1),
+                          const Divider(
+                              color: FlowGuardTheme.border, height: 1),
 
                           // Issue & photos flat row
                           Padding(
@@ -943,9 +957,11 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
                                 ),
                                 ..._job.photos
                                     .where(
-                                      (p) => VoiceNoteBubblePlayer.isAudioUrl(p),
+                                      (p) =>
+                                          VoiceNoteBubblePlayer.isAudioUrl(p),
                                     )
-                                    .map((v) => VoiceNoteBubblePlayer(rawUrl: v)),
+                                    .map((v) =>
+                                        VoiceNoteBubblePlayer(rawUrl: v)),
                                 if (_job.photos.any(
                                   (p) => !VoiceNoteBubblePlayer.isAudioUrl(p),
                                 )) ...[
@@ -956,10 +972,10 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
                                       scrollDirection: Axis.horizontal,
                                       itemCount: _job.photos
                                           .where(
-                                            (p) =>
-                                                !VoiceNoteBubblePlayer.isAudioUrl(
-                                                  p,
-                                                ),
+                                            (p) => !VoiceNoteBubblePlayer
+                                                .isAudioUrl(
+                                              p,
+                                            ),
                                           )
                                           .length,
                                       separatorBuilder: (_, __) =>
@@ -1008,7 +1024,8 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
                             ),
                           ),
 
-                          const Divider(color: FlowGuardTheme.border, height: 1),
+                          const Divider(
+                              color: FlowGuardTheme.border, height: 1),
                           const SizedBox(height: 16),
 
                           // Single contextual workflow action / quotation builder
@@ -1057,20 +1074,17 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
         _job.status == "contacted") {
       return _actionCard(
         title: "New Job Assignment",
-        subtitle:
-            "Review the job, then accept.",
+        subtitle: "Review the job, then accept.",
         buttonLabel: "Accept Assignment",
         onPressed: _busy ? null : () => _performAction("accept"),
       );
     }
 
-    if ((_job.status == "scheduled" ||
-            _job.status == "inspection_required") &&
+    if ((_job.status == "scheduled" || _job.status == "inspection_required") &&
         _tripState == "idle") {
       return _actionCard(
         title: "Ready to Travel",
-        subtitle:
-            "Start trip to share your live location.",
+        subtitle: "Start trip to share your live location.",
         buttonLabel: "Start Trip",
         onPressed: _busy ? null : _handleStartTrip,
       );
@@ -1079,8 +1093,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
     if (_tripState == "on_the_way") {
       return _actionCard(
         title: "En Route to Property",
-        subtitle:
-            "The customer can see you. Tap when you arrive.",
+        subtitle: "The customer can see you. Tap when you arrive.",
         buttonLabel: "Arrived at Property",
         onPressed: _busy ? null : _handleArrived,
       );
@@ -1147,8 +1160,7 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
     if (_job.status == "approved") {
       return _actionCard(
         title: "Quotation Approved",
-        subtitle:
-            "Quote approved. Start work.",
+        subtitle: "Quote approved. Start work.",
         buttonLabel: "Start Work",
         onPressed: _busy ? null : () => _performAction("start_work"),
       );
@@ -1287,7 +1299,8 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
           const SizedBox(height: 6),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 12, color: FlowGuardTheme.mutedText),
+            style:
+                const TextStyle(fontSize: 12, color: FlowGuardTheme.mutedText),
           ),
           const SizedBox(height: 14),
           ElevatedButton(
@@ -1345,7 +1358,8 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
                     _quoteItems.add(_QuoteLineItemControllers());
                   });
                 },
-                icon: const Icon(Icons.add, size: 16, color: FlowGuardTheme.gold),
+                icon:
+                    const Icon(Icons.add, size: 16, color: FlowGuardTheme.gold),
                 label: const Text(
                   "Add Item",
                   maxLines: 1,
@@ -1353,7 +1367,8 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   minimumSize: const Size(0, 34),
                   textStyle: const TextStyle(
                     fontSize: 12,
@@ -1578,9 +1593,8 @@ class _PlumberJobDetailPageState extends State<PlumberJobDetailPage> {
           Row(
             children: [
               OutlinedButton.icon(
-                onPressed: _quoteTotal <= 0
-                    ? null
-                    : () => _showQuotePreview(naira),
+                onPressed:
+                    _quoteTotal <= 0 ? null : () => _showQuotePreview(naira),
                 icon: const Icon(Icons.visibility_outlined, size: 17),
                 label: const Text(
                   "Preview",
