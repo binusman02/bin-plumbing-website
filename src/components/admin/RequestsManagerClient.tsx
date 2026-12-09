@@ -163,14 +163,14 @@ const ALL_COLUMNS: { key: ColumnKey; label: string; defaultVisible: boolean }[] 
   { key: "ticket", label: "Ticket", defaultVisible: true },
   { key: "customer", label: "Customer", defaultVisible: true },
   { key: "phone", label: "Phone", defaultVisible: false },
-  { key: "service", label: "Service", defaultVisible: true },
-  { key: "location", label: "Location", defaultVisible: true },
-  { key: "priority", label: "Priority", defaultVisible: true },
-  { key: "plumber", label: "Assigned Plumber", defaultVisible: true },
-  { key: "quote", label: "Quotation", defaultVisible: true },
+  { key: "service", label: "Service", defaultVisible: false },
+  { key: "location", label: "Location", defaultVisible: false },
+  { key: "priority", label: "Priority", defaultVisible: false },
+  { key: "plumber", label: "Plumber", defaultVisible: true },
+  { key: "quote", label: "Amount", defaultVisible: true },
   { key: "status", label: "Status", defaultVisible: true },
   { key: "appointment", label: "Appointment", defaultVisible: false },
-  { key: "updated", label: "Last Updated", defaultVisible: true },
+  { key: "updated", label: "Updated", defaultVisible: true },
 ];
 
 interface BuiltInView {
@@ -1442,74 +1442,63 @@ export function RequestsManagerClient({
       {/* BIGIN-STYLE LIST VIEW */}
       {viewMode === "list" && (
         <>
-          {/* Mobile Phone Card View (< 768px) */}
-          <div className="space-y-2.5 md:hidden">
+          {/* Phone flat list (< 768px): simple rows with status on the right */}
+          <div className="md:hidden">
             {paginatedRequests.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500 shadow-xs">
+              <div className="border-t border-[#E7DFD0] py-10 text-center text-sm text-[#6B6557]">
                 No service requests match the current filters.
               </div>
             ) : (
-              paginatedRequests.map((req) => {
-                const contact = extractCustomerContact(req);
-                const statusMeta = getStatusMeta(req.status);
-                const hasUnread = unreadTickets.has(req.ticket_number);
-                return (
-                  <button
-                    key={req.id}
-                    type="button"
-                    onClick={() => openDetail(req)}
-                    className={`w-full rounded-2xl border p-3.5 text-left shadow-xs transition active:opacity-90 ${
-                      hasUnread
-                        ? "border-[#F5B301] bg-amber-50/40"
-                        : "border-slate-200 bg-white hover:border-[#0B1F3A]/30"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
+              <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
+                {paginatedRequests.map((req) => {
+                  const contact = extractCustomerContact(req);
+                  const statusMeta = getStatusMeta(req.status);
+                  const hasUnread = unreadTickets.has(req.ticket_number);
+                  return (
+                    <button
+                      key={req.id}
+                      type="button"
+                      onClick={() => openDetail(req)}
+                      className="flex min-h-[68px] w-full items-center justify-between gap-3 py-3.5 text-left transition-colors active:bg-[#0B1F3A]/[0.03]"
+                    >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           {hasUnread && (
                             <span className="h-2 w-2 shrink-0 rounded-full bg-[#F5B301]" />
                           )}
-                          <span className="font-mono text-xs font-bold text-[#0B1F3A]">
-                            {req.ticket_number}
-                          </span>
+                          <p className="truncate text-sm font-semibold text-[#14213D]">
+                            {contact.name}
+                          </p>
                           {req.priority === "urgent" && (
-                            <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700">
+                            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-rose-700">
                               Urgent
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 truncate text-sm font-bold text-[#0B1F3A]">
-                          {contact.name}
+                        <p className="mt-0.5 truncate text-xs text-[#6B6557]">
+                          {req.problem_category} · {req.address_in_kano}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11px] text-[#6B6557]">
+                          {req.ticket_number}
+                          {req.quoted_amount != null
+                            ? ` · ${formatNGN(req.quoted_amount)}`
+                            : ""}
                         </p>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.className}`}
-                      >
+                      <span className="shrink-0 text-xs font-semibold text-[#0B1F3A]">
                         {statusMeta.label}
                       </span>
-                    </div>
-                    <p className="mt-1 truncate text-xs font-medium text-slate-700">
-                      {req.problem_category} • {req.address_in_kano}
-                    </p>
-                    <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-                      <span className="truncate">
-                        {req.assigned_technician ? `Plumber: ${req.assigned_technician}` : "Unassigned"}
-                      </span>
-                      <span className="shrink-0 font-bold text-[#0B1F3A]">
-                        {req.quoted_amount != null ? formatNGN(req.quoted_amount) : "—"}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
 
-          <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs md:block">
+          <div className="hidden border-t border-[#E7DFD0] bg-transparent md:block">
             <div className="overflow-x-auto">
             <table className="min-w-full border-collapse text-left text-[13px]">
-              <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-500">
+              <thead className="border-b border-[#E7DFD0] text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
                 <tr>
                   <th className="w-9 px-3 py-2.5">
                     <input
@@ -1625,10 +1614,10 @@ export function RequestsManagerClient({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E7DFD0]">
                 {paginatedRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={visibleColumns.length + 2} className="px-4 py-12 text-center text-sm text-slate-500">
+                    <td colSpan={visibleColumns.length + 2} className="px-4 py-12 text-center text-sm text-[#6B6557]">
                       No service requests match the current filters.
                     </td>
                   </tr>
@@ -1643,8 +1632,8 @@ export function RequestsManagerClient({
                       <tr
                         key={req.id}
                         onClick={() => openDetail(req)}
-                        className={`group cursor-pointer transition-colors hover:bg-slate-50/90 ${
-                          isChecked ? "bg-amber-50/50" : ""
+                        className={`group cursor-pointer transition-colors hover:bg-[#0B1F3A]/[0.02] ${
+                          isChecked ? "bg-[#F5B301]/10" : ""
                         }`}
                       >
                         <td
@@ -1703,33 +1692,27 @@ export function RequestsManagerClient({
 
                         {/* Amount */}
                         {visibleColumns.includes("quote") && (
-                          <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900">
-                            {req.quoted_amount ? formatNGN(req.quoted_amount) : ""}
+                          <td className="whitespace-nowrap px-3 py-2.5 font-heading font-semibold tabular-nums text-[#0B1F3A]">
+                            {req.quoted_amount ? formatNGN(req.quoted_amount) : "—"}
                           </td>
                         )}
 
-                        {/* Stage (Bigin Segmented Progress Bar + Stage Label + Won/Lost Icon) */}
+                        {/* Status as calm text chip */}
                         {visibleColumns.includes("status") && (
                           <td className="whitespace-nowrap px-3 py-2.5">
                             <button
                               type="button"
                               onClick={() => openDetail(req)}
-                              className="inline-flex items-center gap-2 text-left"
+                              className="inline-flex items-center gap-1.5 text-left"
                             >
-                              <span className="inline-flex h-1.5 w-9 overflow-hidden rounded-full bg-slate-200">
-                                <span
-                                  className={`h-full rounded-full ${stageProg.barColor}`}
-                                  style={{ width: `${Math.round((stageProg.step / stageProg.total) * 100)}%` }}
-                                />
-                              </span>
-                              <span className="text-xs font-medium text-slate-800">
+                              <span className="inline-flex items-center rounded-full bg-[#0B1F3A]/[0.06] px-2.5 py-0.5 text-xs font-medium text-[#14213D]">
                                 {statusMeta.label}
                               </span>
                               {stageProg.outcome === "won" && (
-                                <ThumbsUp className="h-3.5 w-3.5 text-emerald-600" />
+                                <ThumbsUp className="h-3.5 w-3.5 text-emerald-700" />
                               )}
                               {stageProg.outcome === "lost" && (
-                                <ThumbsDown className="h-3.5 w-3.5 text-rose-500" />
+                                <ThumbsDown className="h-3.5 w-3.5 text-rose-600" />
                               )}
                             </button>
                           </td>

@@ -4,20 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRealtimeHub } from "@/lib/realtime-hub";
 import {
-  AlertCircle,
   ArrowRight,
-  BookOpen,
-  Briefcase,
   CheckCircle2,
-  CreditCard,
   Eye,
-  FileText,
-  HardHat,
   Heart,
-  Mail,
   MessageCircle,
-  MessageSquareWarning,
-  Wallet,
 } from "lucide-react";
 import type { GuideRecord, PlumberProfile, StructuredQuotation, ServiceRequestRecord } from "@/lib/marketplace";
 import type { BlogEngagementMap } from "@/lib/blog-engagement";
@@ -145,307 +136,160 @@ export function DashboardClient({
     });
   }, [approvedPlumbers, onlinePlumberIds, availabilityMap]);
 
-  const [showAllMobileMetrics, setShowAllMobileMetrics] = useState(false);
-
   const onlineCount = useMemo(() => {
     const onlineSet = new Set(onlinePlumberIds);
     return approvedPlumbers.filter((p) => onlineSet.has(p.id)).length;
   }, [approvedPlumbers, onlinePlumberIds]);
   const offlineCount = Math.max(0, approvedPlumbers.length - onlineCount);
-  const mobilePriorityCards = [
+
+  const waitingForAssignment =
+    metrics.newRequestsCount + metrics.awaitingQualificationCount;
+  const heroCount =
+    waitingForAssignment > 0 ? waitingForAssignment : metrics.activeJobsCount;
+  const heroLabel =
+    waitingForAssignment > 0
+      ? waitingForAssignment === 1
+        ? "request waiting for assignment"
+        : "requests waiting for assignment"
+      : metrics.activeJobsCount === 1
+      ? "active job in Kano"
+      : "active jobs in Kano";
+
+  const quietStats = [
     {
-      label: "New Requests",
-      value: String(metrics.newRequestsCount),
-      sub: `${metrics.totalRequests} total`,
-      href: "/admin/requests",
-      icon: Briefcase,
-    },
-    {
-      label: "Active Jobs",
+      label: "Active jobs",
       value: String(metrics.activeJobsCount),
-      sub: `${metrics.assignedJobsCount} assigned`,
+      sub: `${metrics.completedJobsCount} done`,
       href: "/admin/requests",
-      icon: CheckCircle2,
     },
     {
-      label: "Online Plumbers",
-      value: String(onlineCount),
-      sub: `${approvedPlumbers.length} approved`,
-      href: "/admin/plumbers",
-      icon: HardHat,
+      label: "Revenue",
+      value: formatNGN(metrics.revenueCollected),
+      sub: `Fee ${formatNGN(metrics.companyCommission)}`,
+      href: "/admin/financials",
     },
     {
       label: "Outstanding",
       value: formatNGN(metrics.outstandingPayments),
-      sub: `${unverifiedPaymentsCount} unverified`,
+      sub: `${unverifiedPaymentsCount} to verify`,
       href: "/admin/financials",
-      icon: CreditCard,
-    },
-  ];
-  const primaryCards = [
-    {
-      label: "New Requests",
-      value: String(metrics.newRequestsCount),
-      sub: `${metrics.totalRequests} total requests`,
-      href: "/admin/requests",
-      icon: Briefcase,
     },
     {
-      label: "Active Jobs",
-      value: String(metrics.activeJobsCount),
-      sub: `${metrics.assignedJobsCount} assigned • ${metrics.qualifiedCount} qualified`,
-      href: "/admin/requests",
-      icon: CheckCircle2,
-    },
-    {
-      label: "Approved Plumbers",
-      value: String(metrics.approvedPlumbersCount),
-      sub: `${metrics.registeredPlumbersCount} total applications`,
-      href: "/admin/plumbers",
-      icon: HardHat,
-    },
-    {
-      label: "Revenue Collected",
-      value: formatNGN(metrics.revenueCollected),
-      sub: `Commission: ${formatNGN(metrics.companyCommission)}`,
-      href: "/admin/financials",
-      icon: Wallet,
-    },
-    {
-      label: "Outstanding Payments",
-      value: formatNGN(metrics.outstandingPayments),
-      sub: `${unverifiedPaymentsCount} awaiting verification`,
-      href: "/admin/financials",
-      icon: CreditCard,
-    },
-    {
-      label: "Open Complaints",
+      label: "Complaints",
       value: String(metrics.openComplaintsCount),
-      sub: `${metrics.unreadEnquiries} unread enquiries`,
+      sub: `${metrics.unreadEnquiries} unread`,
       href: "/admin/complaints",
-      icon: MessageSquareWarning,
     },
-  ];
-
-  const secondaryMetrics = [
-    { label: "Total Enquiries", value: metrics.totalEnquiries },
-    { label: "Awaiting Qualification", value: metrics.awaitingQualificationCount },
-    { label: "Completed Jobs", value: metrics.completedJobsCount },
-    { label: "Cancelled Jobs", value: metrics.cancelledJobsCount },
   ];
 
   const totalCategoryCount = categoryBreakdown.reduce((acc, item) => acc + item.count, 0);
+  const attentionCount =
+    pendingPlumbers.length +
+    pendingQuotations.length +
+    (unverifiedPaymentsCount > 0 ? 1 : 0) +
+    (metrics.unreadEnquiries > 0 ? 1 : 0) +
+    (metrics.openComplaintsCount > 0 ? 1 : 0);
 
   return (
-    <div className="space-y-5 lg:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-[#0B1F3A] sm:text-2xl">Operations Overview</h2>
-          <p className="text-sm text-slate-500">
-            Live figures from service requests, plumber applications, quotations, and verified payments.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Link
-            href="/admin/requests"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-3.5 text-xs font-semibold text-white transition hover:bg-[#132f57] sm:px-4 sm:text-sm"
-          >
-            Manage Requests
-            <ArrowRight className="h-4 w-4 shrink-0" />
-          </Link>
+    <div className="space-y-8">
+      {/* Single Navy Hero Block: the one number that needs attention */}
+      <section className="-mx-4 -mt-4 rounded-b-[28px] bg-[#0B1F3A] px-5 pb-6 pt-5 text-white sm:mx-0 sm:mt-0 sm:rounded-[24px] sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-white/75">
+            <span
+              className={`inline-flex h-2 w-2 rounded-full ${
+                waitingForAssignment > 0
+                  ? "bg-[#F5B301] animate-pulse"
+                  : "bg-emerald-400"
+              }`}
+            />
+            <span>
+              {onlineCount} online · {offlineCount} offline · {metrics.totalRequests} total jobs
+            </span>
+          </div>
           <Link
             href="/admin/plumbers"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-[#0B1F3A] transition hover:bg-slate-50 sm:px-4 sm:text-sm"
+            className="text-xs font-medium text-white/75 underline-offset-4 hover:text-white hover:underline"
           >
-            Review Plumbers
+            Review plumbers
           </Link>
         </div>
-      </div>
 
-      {/* Action-Needed Queue & Live Fleet Summary */}
-      {(metrics.newRequestsCount > 0 ||
-        pendingPlumbers.length > 0 ||
-        unverifiedPaymentsCount > 0 ||
-        metrics.openComplaintsCount > 0 ||
-        approvedPlumbers.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            {onlineCount} Online • {offlineCount} Offline
-          </span>
-          {metrics.newRequestsCount > 0 && (
-            <Link
-              href="/admin/requests"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#F5B301] bg-amber-50 px-3 py-1 text-xs font-bold text-[#0B1F3A] hover:bg-amber-100"
-            >
-              {metrics.newRequestsCount} New Request{metrics.newRequestsCount > 1 ? "s" : ""}
-            </Link>
-          )}
-          {pendingPlumbers.length > 0 && (
-            <Link
-              href="/admin/plumbers"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-[#0B1F3A] hover:bg-slate-100"
-            >
-              {pendingPlumbers.length} Pending Plumber{pendingPlumbers.length > 1 ? "s" : ""}
-            </Link>
-          )}
-          {unverifiedPaymentsCount > 0 && (
-            <Link
-              href="/admin/financials"
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"
-            >
-              {unverifiedPaymentsCount} Unverified Payment{unverifiedPaymentsCount > 1 ? "s" : ""}
-            </Link>
-          )}
-          {metrics.openComplaintsCount > 0 && (
-            <Link
-              href="/admin/complaints"
-              className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100"
-            >
-              {metrics.openComplaintsCount} Open Complaint{metrics.openComplaintsCount > 1 ? "s" : ""}
-            </Link>
-          )}
-        </div>
-      )}
-
-      {/* Mobile Priority Stat Cards (4 metrics + expandable toggle) */}
-      <div className="space-y-2.5 sm:hidden">
-        <div className="grid grid-cols-2 gap-2.5">
-          {mobilePriorityCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <Link
-                key={`mobile-${card.label}`}
-                href={card.href}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm transition active:scale-[0.99]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider leading-snug text-slate-500">
-                    {card.label}
-                  </span>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0B1F3A]/5 text-[#0B1F3A]">
-                    <Icon className="h-4 w-4" />
-                  </span>
-                </div>
-                <div className="mt-2">
-                  <p className="truncate text-lg font-bold text-[#0B1F3A]">{card.value}</p>
-                  <p className="truncate text-[11px] text-slate-500">{card.sub}</p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowAllMobileMetrics((v) => !v)}
-          className="flex h-9 w-full items-center justify-center rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0B1F3A] shadow-xs transition hover:bg-slate-50"
-        >
-          {showAllMobileMetrics ? "Hide Extra Metrics" : "More Metrics"}
-        </button>
-      </div>
-
-      {/* Primary Stat Cards (Desktop always visible; Mobile when expanded) */}
-      <div
-        className={`${
-          showAllMobileMetrics ? "grid" : "hidden sm:grid"
-        } grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6`}
-      >
-        {primaryCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <Link
-              key={card.label}
-              href={card.href}
-              className="group flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-[#F5B301]"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wider leading-snug text-slate-500">
-                  {card.label}
-                </span>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0B1F3A]/5 text-[#0B1F3A] transition group-hover:bg-[#F5B301]/15 group-hover:text-[#0B1F3A]">
-                  <Icon className="h-5 w-5" />
-                </span>
-              </div>
-              <div className="mt-3">
-                <p className="truncate text-xl font-bold text-[#0B1F3A] sm:text-2xl">
-                  {card.value}
-                </p>
-                <p className="mt-1 truncate text-xs text-slate-500">{card.sub}</p>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-
-      {/* Secondary Counts Strip */}
-      <div
-        className={`${
-          showAllMobileMetrics ? "grid" : "hidden sm:grid"
-        } grid-cols-2 gap-3 sm:grid-cols-4`}
-      >
-        {secondaryMetrics.map((item) => (
-          <div
-            key={item.label}
-            className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
-          >
-            <span className="text-sm text-slate-600">{item.label}</span>
-            <span className="text-base font-bold text-[#0B1F3A]">{item.value}</span>
+        <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="font-heading text-5xl font-bold leading-none tracking-[-0.03em] tabular-nums text-white sm:text-6xl">
+              {heroCount}
+            </p>
+            <p className="mt-2 text-base text-white/85">{heroLabel}</p>
           </div>
+          <Link
+            href="/admin/requests"
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-[#F5B301] px-5 text-sm font-bold text-[#0B1F3A] active:scale-[0.98] transition-transform duration-150"
+          >
+            Manage requests
+            <ArrowRight className="h-4 w-4 shrink-0" />
+          </Link>
+        </div>
+      </section>
+
+      {/* Quiet flat stats strip (no equal boxed card grid) */}
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-b border-[#E7DFD0] pb-6 sm:grid-cols-4">
+        {quietStats.map((stat) => (
+          <Link key={stat.label} href={stat.href} className="group min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
+              {stat.label}
+            </p>
+            <p className="mt-1 truncate font-heading text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#0B1F3A] group-hover:text-[#14213D]">
+              {stat.value}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-[#6B6557]">{stat.sub}</p>
+          </Link>
         ))}
       </div>
 
-      {/* Two-column main content */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Latest 5 requests + real category breakdown */}
-        <div className="space-y-6 lg:col-span-7">
-          <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <div>
-                <h3 className="text-base font-bold text-[#0B1F3A]">Latest Service Requests</h3>
-                <p className="text-xs text-slate-500">Most recent 5 bookings in the system</p>
-              </div>
+      {/* Main two-column flat layout */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Left: Latest requests + Service mix */}
+        <div className="space-y-8 lg:col-span-7">
+          <section>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="font-heading text-lg font-bold tracking-[-0.02em] text-[#0B1F3A]">
+                Latest requests
+              </h2>
               <Link
                 href="/admin/requests"
-                className="text-sm font-semibold text-[#0B1F3A] hover:underline"
+                className="min-h-[44px] inline-flex items-center text-sm font-medium text-[#6B6557] hover:text-[#0B1F3A]"
               >
                 View all
               </Link>
             </div>
 
             {latestRequests.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
+              <p className="border-t border-[#E7DFD0] py-8 text-sm text-[#6B6557]">
                 No service requests yet.
-              </div>
+              </p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
                 {latestRequests.map((req) => {
                   const badge = getStatusMeta(req.status);
                   return (
                     <Link
                       key={req.id}
                       href="/admin/requests"
-                      className="flex items-start justify-between gap-3 px-5 py-3.5 transition hover:bg-slate-50"
+                      className="flex min-h-[68px] items-center justify-between gap-3 py-3.5 transition-colors hover:bg-[#0B1F3A]/[0.02]"
                     >
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#0B1F3A]">
-                            {req.ticket_number}
-                          </span>
-                          <span className="text-sm font-semibold text-slate-800">
-                            {req.customer_name || req.property_type}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate text-sm text-slate-600">
-                          {req.problem_category || req.property_type} • {req.address_in_kano}
+                        <p className="truncate text-sm font-semibold text-[#14213D]">
+                          {req.problem_category || req.property_type}
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-400">
-                          {formatDateTime(req.created_at)}
+                        <p className="mt-0.5 truncate text-xs text-[#6B6557]">
+                          {req.customer_name || req.property_type} · {req.address_in_kano}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11px] text-[#6B6557]">
+                          {req.ticket_number} · {formatDateTime(req.created_at)}
                         </p>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
-                      >
+                      <span className="shrink-0 text-xs font-semibold text-[#0B1F3A]">
                         {badge.label}
                       </span>
                     </Link>
@@ -455,26 +299,27 @@ export function DashboardClient({
             )}
           </section>
 
-          {/* Real Service Category Breakdown (only when data exists) */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="text-base font-bold text-[#0B1F3A]">Requests by Service Type</h3>
-            <p className="text-xs text-slate-500">Calculated directly from recorded requests</p>
-
+          <section>
+            <h2 className="font-heading text-lg font-bold tracking-[-0.02em] text-[#0B1F3A]">
+              Requests by type
+            </h2>
             {totalCategoryCount === 0 ? (
-              <p className="mt-6 text-center text-sm text-slate-500">No data yet.</p>
+              <p className="mt-3 border-t border-[#E7DFD0] py-6 text-sm text-[#6B6557]">
+                No data yet.
+              </p>
             ) : (
-              <div className="mt-4 space-y-3">
+              <div className="mt-3 space-y-3 border-t border-[#E7DFD0] pt-4">
                 {categoryBreakdown.map((item) => {
                   const pct = Math.round((item.count / totalCategoryCount) * 100);
                   return (
-                    <div key={item.name} className="space-y-1">
+                    <div key={item.name} className="space-y-1.5">
                       <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium text-slate-700">{item.name}</span>
-                        <span className="font-semibold text-[#0B1F3A]">
+                        <span className="text-[#14213D]">{item.name}</span>
+                        <span className="font-semibold tabular-nums text-[#0B1F3A]">
                           {item.count} ({pct}%)
                         </span>
                       </div>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E7DFD0]">
                         <div
                           className="h-full rounded-full bg-[#0B1F3A]"
                           style={{ width: `${pct}%` }}
@@ -488,212 +333,174 @@ export function DashboardClient({
           </section>
         </div>
 
-        {/* Right: Needs Attention */}
-        <div className="space-y-6 lg:col-span-5">
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#0B1F3A]">Needs Attention</h3>
+        {/* Right: Needs attention + Plumbers */}
+        <div className="space-y-8 lg:col-span-5">
+          <section>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="font-heading text-lg font-bold tracking-[-0.02em] text-[#0B1F3A]">
+                Needs attention
+              </h2>
               <Link
                 href="/admin/notifications"
-                className="text-xs font-semibold text-[#0B1F3A] hover:underline"
+                className="min-h-[44px] inline-flex items-center text-sm font-medium text-[#6B6557] hover:text-[#0B1F3A]"
               >
-                Open Queue
+                Queue
               </Link>
             </div>
 
-            <div className="mt-4 space-y-3">
-              {pendingPlumbers.length === 0 &&
-              pendingQuotations.length === 0 &&
-              unverifiedPaymentsCount === 0 &&
-              metrics.unreadEnquiries === 0 &&
-              metrics.openComplaintsCount === 0 ? (
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-6 text-center">
-                  <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
-                  <p className="text-sm font-semibold text-slate-700">No urgent items waiting</p>
-                </div>
-              ) : (
-                <>
-                  {pendingPlumbers.map((plumber) => {
-                    const badge = getStatusMeta(plumber.verification_status);
-                    return (
-                      <Link
-                        key={plumber.id}
-                        href="/admin/plumbers"
-                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:border-[#F5B301]"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#0B1F3A]">
-                            Plumber Review: {plumber.full_name}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {plumber.application_ref || plumber.phone}
-                          </p>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
-                      </Link>
-                    );
-                  })}
-
-                  {pendingQuotations.map((quote) => (
+            {attentionCount === 0 ? (
+              <div className="flex items-center gap-2.5 border-t border-[#E7DFD0] py-6 text-sm text-[#6B6557]">
+                <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                <span>All clear. No urgent items waiting.</span>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
+                {pendingPlumbers.map((plumber) => {
+                  const badge = getStatusMeta(plumber.verification_status);
+                  return (
                     <Link
-                      key={quote.id}
-                      href="/admin/requests"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 transition hover:border-[#F5B301]"
+                      key={plumber.id}
+                      href="/admin/plumbers"
+                      className="flex min-h-[56px] items-center justify-between gap-3 py-3 transition-colors hover:bg-[#0B1F3A]/[0.02]"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#0B1F3A]">
-                          Quote Approval: {quote.ticket_number}
+                        <p className="truncate text-sm font-semibold text-[#14213D]">
+                          Plumber review · {plumber.full_name}
                         </p>
-                        <p className="text-xs text-slate-600">
-                          {quote.plumber_name} • {formatNGN(quote.total_amount)}
+                        <p className="truncate text-xs text-[#6B6557]">
+                          {plumber.application_ref || plumber.phone}
                         </p>
                       </div>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
-                        <FileText className="h-5 w-5" />
+                      <span className="shrink-0 text-xs font-semibold text-[#6B6557]">
+                        {badge.label}
                       </span>
                     </Link>
-                  ))}
+                  );
+                })}
 
-                  {unverifiedPaymentsCount > 0 && (
-                    <Link
-                      href="/admin/financials"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:border-[#F5B301]"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-[#0B1F3A]">
-                          Payments Pending Verification
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {unverifiedPaymentsCount} payment(s) awaiting confirmation
-                        </p>
-                      </div>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0B1F3A]/5 text-[#0B1F3A]">
-                        <CreditCard className="h-5 w-5" />
-                      </span>
-                    </Link>
-                  )}
+                {pendingQuotations.map((quote) => (
+                  <Link
+                    key={quote.id}
+                    href="/admin/requests"
+                    className="flex min-h-[56px] items-center justify-between gap-3 py-3 transition-colors hover:bg-[#0B1F3A]/[0.02]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#14213D]">
+                        Quote · {quote.ticket_number}
+                      </p>
+                      <p className="truncate text-xs text-[#6B6557]">
+                        {quote.plumber_name}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-heading text-sm font-bold tabular-nums text-[#0B1F3A]">
+                      {formatNGN(quote.total_amount)}
+                    </span>
+                  </Link>
+                ))}
 
-                  {metrics.unreadEnquiries > 0 && (
-                    <Link
-                      href="/admin/enquiries"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 transition hover:border-[#F5B301]"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-[#0B1F3A]">
-                          Unread Direct Enquiries
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {metrics.unreadEnquiries} enquiry message(s) unread
-                        </p>
-                      </div>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0B1F3A]/5 text-[#0B1F3A]">
-                        <Mail className="h-5 w-5" />
-                      </span>
-                    </Link>
-                  )}
+                {unverifiedPaymentsCount > 0 && (
+                  <Link
+                    href="/admin/financials"
+                    className="flex min-h-[56px] items-center justify-between gap-3 py-3 transition-colors hover:bg-[#0B1F3A]/[0.02]"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#14213D]">
+                        Payments to verify
+                      </p>
+                      <p className="text-xs text-[#6B6557]">Awaiting confirmation</p>
+                    </div>
+                    <span className="shrink-0 font-heading text-sm font-bold tabular-nums text-[#0B1F3A]">
+                      {unverifiedPaymentsCount}
+                    </span>
+                  </Link>
+                )}
 
-                  {metrics.openComplaintsCount > 0 && (
-                    <Link
-                      href="/admin/complaints"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/40 p-3.5 transition hover:border-red-300"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-red-800">
-                          Open Customer Complaints
-                        </p>
-                        <p className="text-xs text-red-700">
-                          {metrics.openComplaintsCount} complaint(s) need response
-                        </p>
-                      </div>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-100 text-red-600">
-                        <AlertCircle className="h-5 w-5" />
-                      </span>
-                    </Link>
-                  )}
-                </>
-              )}
-            </div>
+                {metrics.unreadEnquiries > 0 && (
+                  <Link
+                    href="/admin/enquiries"
+                    className="flex min-h-[56px] items-center justify-between gap-3 py-3 transition-colors hover:bg-[#0B1F3A]/[0.02]"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#14213D]">
+                        Unread enquiries
+                      </p>
+                      <p className="text-xs text-[#6B6557]">Direct messages</p>
+                    </div>
+                    <span className="shrink-0 font-heading text-sm font-bold tabular-nums text-[#0B1F3A]">
+                      {metrics.unreadEnquiries}
+                    </span>
+                  </Link>
+                )}
+
+                {metrics.openComplaintsCount > 0 && (
+                  <Link
+                    href="/admin/complaints"
+                    className="flex min-h-[56px] items-center justify-between gap-3 py-3 transition-colors hover:bg-[#0B1F3A]/[0.02]"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-red-800">
+                        Open complaints
+                      </p>
+                      <p className="text-xs text-[#6B6557]">Need response</p>
+                    </div>
+                    <span className="shrink-0 font-heading text-sm font-bold tabular-nums text-red-700">
+                      {metrics.openComplaintsCount}
+                    </span>
+                  </Link>
+                )}
+              </div>
+            )}
           </section>
 
-          {/* Live Online & Offline Plumbers for Job Assignment */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-bold text-[#0B1F3A]">
-                  Plumbers Status
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Live online &amp; offline technicians ready for job assignment
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  Online ({onlineCount})
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                  <span className="h-2 w-2 rounded-full bg-slate-400" />
-                  Offline ({offlineCount})
-                </span>
-              </div>
+          <section>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="font-heading text-lg font-bold tracking-[-0.02em] text-[#0B1F3A]">
+                Plumbers
+              </h2>
+              <span className="text-xs text-[#6B6557]">
+                {onlineCount} online · {offlineCount} offline
+              </span>
             </div>
 
             {sortedPlumbers.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-6 text-center text-sm text-slate-500">
+              <p className="border-t border-[#E7DFD0] py-6 text-sm text-[#6B6557]">
                 No approved plumbers yet.
-              </div>
+              </p>
             ) : (
-              <div className="mt-4 max-h-80 space-y-2.5 overflow-y-auto pr-1">
+              <div className="max-h-80 divide-y divide-[#E7DFD0] overflow-y-auto border-t border-[#E7DFD0]">
                 {sortedPlumbers.map((plumber) => {
                   const isOnline = onlinePlumberIds.includes(plumber.id);
                   const isAvail = availabilityMap[plumber.id] ?? plumber.is_available;
                   const statusLabel = !isOnline
                     ? "Offline"
                     : isAvail
-                      ? "Online • Available"
-                      : "Online • Unavailable";
-                  const statusClass = !isOnline
-                    ? "bg-slate-100 text-slate-600"
-                    : isAvail
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-amber-50 text-amber-800";
+                    ? "Online"
+                    : "Busy";
                   const dotClass = !isOnline
-                    ? "bg-slate-300"
+                    ? "bg-[#6B6557]/35"
                     : isAvail
-                      ? "bg-emerald-500"
-                      : "bg-amber-500";
+                    ? "bg-emerald-500"
+                    : "bg-[#F5B301]";
 
                   return (
                     <div
                       key={plumber.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 transition hover:border-[#F5B301]"
+                      className="flex min-h-[56px] items-center justify-between gap-3 py-3"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotClass}`} />
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-semibold text-[#0B1F3A]">
-                              {plumber.full_name}
-                            </p>
-                            <span
-                              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusClass}`}
-                            >
-                              {statusLabel}
-                            </span>
-                          </div>
-                          <p className="truncate text-xs text-slate-500">
-                            {plumber.skills?.[0] || plumber.residential_location}
+                          <p className="truncate text-sm font-semibold text-[#14213D]">
+                            {plumber.full_name}
+                          </p>
+                          <p className="truncate text-xs text-[#6B6557]">
+                            {plumber.skills?.[0] || plumber.residential_location} · {statusLabel}
                           </p>
                         </div>
                       </div>
-
                       <Link
                         href="/admin/requests"
-                        className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A] transition hover:border-[#F5B301] hover:bg-[#F5B301]/15"
+                        className="shrink-0 text-xs font-semibold text-[#0B1F3A] underline-offset-4 hover:underline"
                       >
                         Assign
                       </Link>
@@ -704,150 +511,90 @@ export function DashboardClient({
             )}
           </section>
         </div>
-
-        {/* Recent Blog Posts & Engagement */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-[#0B1F3A]">
-                <BookOpen className="h-5 w-5 text-[#F5B301]" />
-                Recent Blog Posts &amp; Reader Engagement
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Latest English &amp; Hausa plumbing guides with live views, likes, and comments
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {(() => {
-                const entries = Object.values(blogEngagementMap);
-                const totalViews = entries.reduce((acc, e) => acc + (e.views || 0), 0);
-                const totalLikes = entries.reduce((acc, e) => acc + (e.likes || 0), 0);
-                const totalComments = entries.reduce(
-                  (acc, e) => acc + (e.comments?.length || 0),
-                  0
-                );
-                return (
-                  <>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                      <Eye className="h-3.5 w-3.5" />
-                      {totalViews} Views
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">
-                      <Heart className="h-3.5 w-3.5" />
-                      {totalLikes} Likes
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      {totalComments} Comments
-                    </span>
-                  </>
-                );
-              })()}
-              <Link
-                href="/admin/guides"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#132E54]"
-              >
-                Manage Blog
-                <ArrowRight className="h-3.5 w-3.5 text-[#F5B301]" />
-              </Link>
-            </div>
-          </div>
-
-          {recentGuides.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-6 text-center text-sm text-slate-500">
-              No blog posts yet.{" "}
-              <Link href="/admin/guides" className="font-semibold text-[#0B1F3A] underline">
-                Open Blog &amp; Guides
-              </Link>
-            </div>
-          ) : (
-            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {recentGuides.map((post) => {
-                const eng = blogEngagementMap[post.id] || {
-                  views: 0,
-                  likes: 0,
-                  comments: [],
-                };
-                const isPublished =
-                  post.status === "published" ||
-                  post.en_status === "published" ||
-                  post.ha_status === "published";
-                const enUrl = post.en_slug ? `/en/blog/${post.en_slug}` : null;
-                const haUrl = post.ha_slug ? `/ha/blog/${post.ha_slug}` : null;
-
-                return (
-                  <div
-                    key={post.id}
-                    className="flex flex-col justify-between rounded-xl border border-slate-200 p-4 transition hover:border-[#F5B301]"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                          {post.category || "Plumbing Guide"}
-                        </span>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            isPublished
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-amber-50 text-amber-800"
-                          }`}
-                        >
-                          {isPublished ? "Published" : "Draft"}
-                        </span>
-                      </div>
-                      <p className="mt-2 line-clamp-2 text-sm font-bold text-[#0B1F3A]">
-                        {post.en_title || post.title}
-                      </p>
-                      {post.ha_title && (
-                        <p className="mt-1 line-clamp-1 text-xs text-slate-500">
-                          HA: {post.ha_title}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-                      <div className="flex items-center gap-3">
-                        <span className="inline-flex items-center gap-1">
-                          <Eye className="h-3.5 w-3.5" />
-                          {eng.views}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Heart className="h-3.5 w-3.5 text-rose-500" />
-                          {eng.likes}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          {eng.comments.length}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {enUrl && (
-                          <Link
-                            href={enUrl}
-                            target="_blank"
-                            className="font-semibold text-[#0B1F3A] hover:text-[#E0A200]"
-                          >
-                            EN
-                          </Link>
-                        )}
-                        {haUrl && (
-                          <Link
-                            href={haUrl}
-                            target="_blank"
-                            className="font-semibold text-[#0B1F3A] hover:text-[#E0A200]"
-                          >
-                            HA
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
       </div>
+
+      {/* Recent guides flat list */}
+      <section className="border-t border-[#E7DFD0] pt-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-lg font-bold tracking-[-0.02em] text-[#0B1F3A]">
+            Recent guides
+          </h2>
+          <Link
+            href="/admin/guides"
+            className="text-sm font-medium text-[#6B6557] hover:text-[#0B1F3A]"
+          >
+            Manage blog
+          </Link>
+        </div>
+
+        {recentGuides.length === 0 ? (
+          <p className="py-4 text-sm text-[#6B6557]">No blog posts yet.</p>
+        ) : (
+          <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
+            {recentGuides.map((post) => {
+              const eng = blogEngagementMap[post.id] || {
+                views: 0,
+                likes: 0,
+                comments: [],
+              };
+              const isPublished =
+                post.status === "published" ||
+                post.en_status === "published" ||
+                post.ha_status === "published";
+              const enUrl = post.en_slug ? `/en/blog/${post.en_slug}` : null;
+              const haUrl = post.ha_slug ? `/ha/blog/${post.ha_slug}` : null;
+
+              return (
+                <div
+                  key={post.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[#14213D]">
+                      {post.en_title || post.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#6B6557]">
+                      {post.category || "Guide"} · {isPublished ? "Published" : "Draft"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4 text-xs text-[#6B6557] tabular-nums">
+                    <span className="inline-flex items-center gap-1">
+                      <Eye className="h-3.5 w-3.5" />
+                      {eng.views}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Heart className="h-3.5 w-3.5" />
+                      {eng.likes}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      {eng.comments.length}
+                    </span>
+                    {enUrl && (
+                      <Link
+                        href={enUrl}
+                        target="_blank"
+                        className="font-semibold text-[#0B1F3A] hover:underline"
+                      >
+                        EN
+                      </Link>
+                    )}
+                    {haUrl && (
+                      <Link
+                        href={haUrl}
+                        target="_blank"
+                        className="font-semibold text-[#0B1F3A] hover:underline"
+                      >
+                        HA
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

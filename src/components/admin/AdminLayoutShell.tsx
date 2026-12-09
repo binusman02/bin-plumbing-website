@@ -329,13 +329,13 @@ export function AdminLayoutShell({
 
   return (
     <PortalShell
-      portalTitle="Admin Dashboard"
+      portalTitle="FlowGuard"
       pageTitle={currentTitle}
       navGroups={navGroups}
       activeItemId={activeId}
       bottomNavItems={bottomNavItems}
       userName={userEmail || "Admin"}
-      userRoleLabel="Operations Admin"
+      userRoleLabel="Operations"
       portalRole="admin"
       onSignOut={() => logoutAdmin()}
       storageKey="bin_admin_rail_collapsed"
