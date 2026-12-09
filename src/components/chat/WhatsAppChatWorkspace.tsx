@@ -608,8 +608,8 @@ export function WhatsAppChatWorkspace({
         actorRole === "admin"
           ? req.customer_name || req.ticket_number
           : actorRole === "plumber"
-            ? `${req.problem_category} (${req.ticket_number})`
-            : req.problem_category || req.ticket_number;
+            ? req.customer_name || req.problem_category || req.ticket_number
+            : req.assigned_technician || req.problem_category || "FlowGuard";
 
       const subtitle =
         actorRole === "admin"
@@ -1437,16 +1437,9 @@ export function WhatsAppChatWorkspace({
                 </button>
                 <Avatar name={activeThread.title} src={activeThread.avatarUrl} size="sm" />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-heading text-[15px] font-bold tracking-[-0.02em] text-white md:text-[#0B1F3A]">
-                      {activeThread.title}
-                    </p>
-                    {activeThread.req && (
-                      <span className="hidden rounded-full bg-[#0B1F3A]/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#14213D] md:inline-flex">
-                        {getStatusMeta(activeThread.req.status).label}
-                      </span>
-                    )}
-                  </div>
+                  <p className="truncate font-heading text-[15px] font-bold tracking-[-0.02em] text-white md:text-[#0B1F3A]">
+                    {activeThread.title}
+                  </p>
                   <p className="truncate text-xs text-white/70 md:text-[#6B6557]">
                     {typingInfo?.ticket === activeThread.ticket ? (
                       <span className="font-semibold text-[#F5B301] md:text-emerald-700">
@@ -1455,22 +1448,10 @@ export function WhatsAppChatWorkspace({
                     ) : activeThread.isOnline ? (
                       <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300 md:text-emerald-700">
                         <span className="inline-block h-2 w-2 rounded-full bg-emerald-400 md:bg-emerald-500" />
-                        <span>{activeThread.statusText}</span>
-                        <span className="hidden md:inline">· {activeThread.ticket}</span>
+                        <span>Online</span>
                       </span>
                     ) : (
-                      (() => {
-                        const targetUserId =
-                          actorRole === "admin"
-                            ? activeThread.req?.customer_id || activeThread.req?.assigned_plumber_id
-                            : actorRole === "customer"
-                              ? activeThread.req?.assigned_plumber_id || "admin"
-                              : activeThread.req?.customer_id || "admin";
-                        const lastSeen = targetUserId
-                          ? formatLastSeen(presence.lastSeenMap?.[targetUserId])
-                          : null;
-                        return lastSeen ? lastSeen : "Offline";
-                      })()
+                      "Offline"
                     )}
                   </p>
                 </div>
@@ -1619,80 +1600,80 @@ export function WhatsAppChatWorkspace({
                               : ""
                           }`}
                         >
-                          <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
-                            <span
-                              className={`font-bold ${
-                                msg.is_internal
-                                  ? "text-amber-800"
-                                  : isMine
-                                    ? "text-[#F5B301]"
+                          {(!isMine || msg.is_internal) && (
+                            <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
+                              <span
+                                className={`font-bold ${
+                                  msg.is_internal
+                                    ? "text-amber-800"
                                     : "text-[#0B1F3A]"
-                              }`}
-                            >
-                              {msg.sender_name}
-                              {msg.is_internal && (
-                                <span className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-amber-200/70 px-1.5 py-0.2 text-[9px] uppercase text-amber-900">
-                                  <Lock className="h-2.5 w-2.5" /> Internal
-                                </span>
-                              )}
-                            </span>
-                            {!msg.deleted_for_everyone && (
-                              <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setReplyTo(msg);
-                                    if (msg.is_internal && (actorRole === "admin" || actorRole === "plumber")) {
-                                      setVisibilityMode("private_plumber");
-                                    }
-                                  }}
-                                  title="Reply"
-                                  className="rounded p-0.5 hover:bg-black/10"
-                                >
-                                  <Reply className="h-3 w-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    navigator.clipboard?.writeText(msg.message || "");
-                                    setCopiedId(msg.id);
-                                    setTimeout(() => setCopiedId(null), 1500);
-                                  }}
-                                  title="Copy"
-                                  className="rounded p-0.5 hover:bg-black/10"
-                                >
-                                  <Copy className="h-3 w-3" />
-                                </button>
-                                {isMine && msg.message && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEditingMsg(msg);
-                                      setEditDraft(msg.message);
-                                      setReplyTo(null);
-                                    }}
-                                    title="Edit message"
-                                    className="rounded p-0.5 hover:bg-black/10"
-                                  >
-                                    <Pencil className="h-3 w-3" />
-                                  </button>
+                                }`}
+                              >
+                                {msg.sender_name}
+                                {msg.is_internal && (
+                                  <span className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-amber-200/70 px-1.5 py-0.2 text-[9px] uppercase text-amber-900">
+                                    <Lock className="h-2.5 w-2.5" /> Internal
+                                  </span>
                                 )}
+                              </span>
+                            </div>
+                          )}
+                          {!msg.deleted_for_everyone && (
+                            <div className="mb-0.5 flex items-center justify-end gap-1 opacity-0 transition group-hover:opacity-100">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyTo(msg);
+                                  if (msg.is_internal && (actorRole === "admin" || actorRole === "plumber")) {
+                                    setVisibilityMode("private_plumber");
+                                  }
+                                }}
+                                title="Reply"
+                                className="rounded p-0.5 hover:bg-black/10"
+                              >
+                                <Reply className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(msg.message || "");
+                                  setCopiedId(msg.id);
+                                  setTimeout(() => setCopiedId(null), 1500);
+                                }}
+                                title="Copy"
+                                className="rounded p-0.5 hover:bg-black/10"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                              {isMine && msg.message && (
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    handleDeleteMessage(
-                                      msg,
-                                      isMine || actorRole === "admin" ? "for_everyone" : "for_me"
-                                    )
-                                  }
-                                  title={isMine || actorRole === "admin" ? "Delete for everyone" : "Delete for me"}
-                                  className="rounded p-0.5 hover:bg-rose-500/20"
+                                  onClick={() => {
+                                    setEditingMsg(msg);
+                                    setEditDraft(msg.message);
+                                    setReplyTo(null);
+                                  }}
+                                  title="Edit"
+                                  className="rounded p-0.5 hover:bg-black/10"
                                 >
-                                  <Trash2 className="h-3 w-3" />
+                                  <Pencil className="h-3 w-3" />
                                 </button>
-                              </div>
-                            )}
-                          </div>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDeleteMessage(
+                                    msg,
+                                    isMine || actorRole === "admin" ? "for_everyone" : "for_me"
+                                  )
+                                }
+                                title="Delete"
+                                className="rounded p-0.5 hover:bg-rose-500/20"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
 
                           {quoted && (
                             <div
