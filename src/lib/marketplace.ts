@@ -2452,6 +2452,8 @@ export async function postJobMessage(params: {
   attachment?: ChatAttachment;
   isInternal?: boolean;
   replyToId?: string | null;
+  /** Client-generated id (cm-...). Lets a retry reuse the same message instead of duplicating it. */
+  clientMessageId?: string | null;
 }): Promise<JobMessage> {
   const supabase = getServiceSupabase();
   const nowIso = new Date().toISOString();
@@ -2479,7 +2481,10 @@ export async function postJobMessage(params: {
     }
   }
 
-  const msgId = `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const msgId =
+    params.clientMessageId && /^cm-[a-z0-9-]{8,60}$/.test(params.clientMessageId)
+      ? params.clientMessageId
+      : `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const payload = {
     id: msgId,
     request_id: resolvedRequestId || null,
@@ -2568,6 +2573,7 @@ export async function postJobMessage(params: {
       : "Sent an attachment";
 
     const notifiedKeys = new Set<string>();
+    const notifyTasks: Promise<unknown>[] = [];
     for (const target of recipientTargets) {
       if (target.recipientRole === params.senderRole) continue;
       if (params.isInternal && target.recipientRole === "customer") continue;
@@ -2577,7 +2583,7 @@ export async function postJobMessage(params: {
       notifiedKeys.add(key);
 
       if (target.recipientRole === "admin") {
-        await createNotification({
+        notifyTasks.push(createNotification({
           recipientId: "admin",
           recipientRole: "admin",
           actorRole: params.senderRole,
@@ -2588,9 +2594,9 @@ export async function postJobMessage(params: {
           entityType: "message",
           entityId: exactMessageId,
           destination: `/admin/communications?ticket=${encodedTicket}&message=${encodedMessageId}`,
-        });
+        }));
       } else if (target.recipientRole === "customer" && target.recipientId) {
-        await createNotification({
+        notifyTasks.push(createNotification({
           recipientId: String(target.recipientId),
           recipientRole: "customer",
           actorRole: params.senderRole,
@@ -2601,9 +2607,9 @@ export async function postJobMessage(params: {
           entityType: "message",
           entityId: exactMessageId,
           destination: `/customer?tab=messages&ticket=${encodedTicket}&message=${encodedMessageId}`,
-        });
+        }));
       } else if (target.recipientRole === "plumber" && target.recipientId) {
-        await createNotification({
+        notifyTasks.push(createNotification({
           recipientId: String(target.recipientId),
           recipientRole: "plumber",
           actorRole: params.senderRole,
@@ -2614,9 +2620,11 @@ export async function postJobMessage(params: {
           entityType: "message",
           entityId: exactMessageId,
           destination: `/plumber?tab=messages&ticket=${encodedTicket}&message=${encodedMessageId}`,
-        });
+        }));
       }
     }
+    // Notify everyone at once; a failed notification must not fail the send.
+    await Promise.all(notifyTasks.map((p) => p.catch(() => {})));
   }
 
   return mapMessageRow(inserted);

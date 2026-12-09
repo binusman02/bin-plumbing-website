@@ -642,6 +642,7 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
   Timer? _recordTimer;
   Timer? _rtDebounce;
   Timer? _pollTimer;
+  Timer? _typingStopTimer;
   String? _threadError;
   Map<String, dynamic>? _replyToMsg;
   bool _isInternal = false;
@@ -724,12 +725,35 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
   void dispose() {
     _pollTimer?.cancel();
     _rtDebounce?.cancel();
+    _typingStopTimer?.cancel();
+    PresenceService.instance.sendTyping(
+      ticketNumber: widget.conversation.ticketNumber,
+      senderName: widget.senderName,
+      isTyping: false,
+    );
     _rtChannel?.unsubscribe();
     _recordTimer?.cancel();
     _voiceRecorder.dispose();
     _inputController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onDraftChanged(String value) {
+    final ticket = widget.conversation.ticketNumber;
+    PresenceService.instance.sendTyping(
+      ticketNumber: ticket,
+      senderName: widget.senderName,
+      isTyping: value.trim().isNotEmpty,
+    );
+    _typingStopTimer?.cancel();
+    _typingStopTimer = Timer(const Duration(seconds: 2), () {
+      PresenceService.instance.sendTyping(
+        ticketNumber: ticket,
+        senderName: widget.senderName,
+        isTyping: false,
+      );
+    });
   }
 
   void _scheduleRealtimeReload() {
@@ -1300,9 +1324,14 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  ValueListenableBuilder<int>(
-                    valueListenable: PresenceService.instance.stateVersion,
-                    builder: (_, __, ___) {
+                  AnimatedBuilder(
+                    animation: Listenable.merge([
+                      PresenceService.instance.stateVersion,
+                      PresenceService.instance.typingByTicket,
+                    ]),
+                    builder: (_, __) {
+                      final typingName = PresenceService.instance.typingByTicket
+                          .value[widget.conversation.ticketNumber];
                       final live = resolveMobileThreadPresence(
                         item: widget.conversation,
                         viewerRole: widget.senderRole,
@@ -1325,7 +1354,9 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
                           ),
                           Expanded(
                             child: Text(
-                              "${live.label} • ${widget.conversation.ticketNumber}",
+                              typingName != null
+                                  ? "typing… • ${widget.conversation.ticketNumber}"
+                                  : "${live.label} • ${widget.conversation.ticketNumber}",
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -1880,6 +1911,7 @@ class _WhatsAppConversationPageState extends State<WhatsAppConversationPage> {
                         child: TextField(
                           controller: _inputController,
                           textInputAction: TextInputAction.send,
+                          onChanged: _onDraftChanged,
                           onSubmitted: (_) => _sendText(),
                           decoration: InputDecoration(
                             hintText: "Type a message...",

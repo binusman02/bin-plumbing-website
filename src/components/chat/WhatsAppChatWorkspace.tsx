@@ -51,6 +51,8 @@ interface FailedSend {
   file: File | null;
   isInternal: boolean;
   replyId: string | null;
+  /** Text shown in the bubble when there is no typed text (voice notes). */
+  label?: string;
 }
 
 interface WhatsAppChatWorkspaceProps {
@@ -331,7 +333,11 @@ export function WhatsAppChatWorkspace({
           setMessages((prev) => {
             const byId = new Map<string, JobMessage>();
             for (const m of prev) byId.set(m.id, m);
-            for (const m of fetched) byId.set(m.id, m);
+            for (const m of fetched) {
+              byId.set(m.id, m);
+              // A retried or slow send can land before its optimistic bubble is replaced.
+              if (m.id.startsWith("cm-")) byId.delete(`optimistic-${m.id.slice(3)}`);
+            }
             return Array.from(byId.values()).sort((a, b) =>
               a.created_at.localeCompare(b.created_at)
             );
@@ -1002,7 +1008,7 @@ export function WhatsAppChatWorkspace({
             ? "plumber"
             : "admin"
           : "customer",
-      message: text || (attachedFile ? attachedFile.name : ""),
+      message: text || retry?.label || (attachedFile ? attachedFile.name : ""),
       is_internal: isInternal,
       reply_to_id: replyId,
       read_by: [actorRole],
@@ -1046,6 +1052,7 @@ export function WhatsAppChatWorkspace({
           attachment,
           isInternal,
           replyToId: replyId,
+          clientMessageId: optimisticId.replace(/^optimistic-/, "cm-"),
         }),
       });
       const res = (await response.json().catch(() => null)) as {
@@ -1072,6 +1079,12 @@ export function WhatsAppChatWorkspace({
         // Signal only: the message text is never pushed over the shared public channel.
         broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket });
         broadcastRealtimeEvent("notification_sync", {});
+        if (actorRole === "customer" && !isInternal) {
+          // The support reply is generated after the send; pick it up when it lands.
+          for (const ms of [4000, 10000, 20000]) {
+            window.setTimeout(() => void syncTicketMessages(targetTicket, true), ms);
+          }
+        }
       } else {
         markSendFailed(optimisticId, { id: optimisticId, ticket: targetTicket, text, file: attachedFile, isInternal, replyId });
         setSendError(res?.error || "Could not send message.");
@@ -1230,6 +1243,7 @@ export function WhatsAppChatWorkspace({
             attachment,
             isInternal,
             replyToId: replyId,
+            clientMessageId: optimisticId.replace(/^optimistic-/, "cm-"),
           }),
         });
         const res = (await response.json().catch(() => null)) as {
@@ -1247,12 +1261,12 @@ export function WhatsAppChatWorkspace({
           broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket });
           broadcastRealtimeEvent("notification_sync", {});
         } else {
-          setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
+          markSendFailed(optimisticId, { id: optimisticId, ticket: targetTicket, text: "", file, isInternal, replyId, label: `Voice Note (${durationSec}s)` });
           setSendError(res?.error || "Could not send voice note.");
         }
       } catch (err: any) {
         setUploading(false);
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
+        markSendFailed(optimisticId, { id: optimisticId, ticket: targetTicket, text: "", file, isInternal, replyId, label: `Voice Note (${durationSec}s)` });
         setSendError(err?.message || "Failed to upload voice note.");
       }
     };

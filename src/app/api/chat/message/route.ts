@@ -10,12 +10,16 @@ import { dispatchFcmPush } from "@/lib/fcm-push";
 import {
   deleteJobMessageById,
   editJobMessageById,
+  mapMessageRow,
   postJobMessage,
 } from "@/lib/marketplace";
 import { getServiceSupabase } from "@/lib/supabase/admin";
 import { checkRateLimit } from "@/lib/security";
 
 const MAX_MESSAGE_CHARS = 4000;
+
+// The AI support reply runs after the response, so allow it time to finish.
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
@@ -57,6 +61,30 @@ export async function POST(request: Request) {
     const ctx = await verifyTicketAccess(actor, ticketNumber);
     if (!ctx) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    // A retry carries the same client id, so a message that already reached the
+    // server (but whose response was lost) is returned instead of sent twice.
+    let clientMessageId: string | null =
+      typeof body?.clientMessageId === "string" && /^cm-[a-z0-9-]{8,60}$/.test(body.clientMessageId)
+        ? body.clientMessageId
+        : null;
+    if (clientMessageId) {
+      const { data: existing } = await getServiceSupabase()
+        .from("messages")
+        .select("*")
+        .eq("id", clientMessageId)
+        .maybeSingle();
+      if (existing) {
+        const mine =
+          String(existing.ticket_number) === ctx.ticketNumber &&
+          String(existing.sender_role) === actor.role &&
+          (!existing.sender_id || String(existing.sender_id) === String(actor.id));
+        if (mine) {
+          return NextResponse.json({ success: true, message: mapMessageRow(existing), aiReply: null });
+        }
+        clientMessageId = null; // id taken by someone else: let the server pick one
+      }
     }
 
     const canUseInternal = actor.role === "plumber" || actor.role === "admin";
@@ -135,6 +163,7 @@ export async function POST(request: Request) {
       attachment: body?.attachment,
       isInternal,
       replyToId,
+      clientMessageId,
     });
 
     if (
@@ -159,34 +188,44 @@ export async function POST(request: Request) {
       });
     }
 
-    let aiReply = null;
+    // AI support reply: generated after the response so the sender's tick never waits
+    // for it. It reaches the chat through the normal realtime and sync paths.
     if (actor.role === "customer" && !isInternal && message.length > 0) {
-      const outcome = await triggerWorkforceOnCustomerTicketMessage({
-        ticketNumber: ctx.ticketNumber,
-        customerName: actor.name,
-        customerMessage: message,
-      }).catch(() => ({ action: "skipped" as const }));
-      if (outcome.action === "replied") {
-        aiReply = await postJobMessage({
-          requestId: ctx.requestId,
-          ticketNumber: ctx.ticketNumber,
-          senderRole: "admin",
-          senderName: "Zainab (Support)",
-          senderId: null,
-          recipientRole: "customer",
-          recipientId: ctx.customerId,
-          recipients: [
-            {
-              recipientId: ctx.customerId || "customer",
+      const customerName = actor.name;
+      const customerMessage = message;
+      const ticket = ctx.ticketNumber;
+      const requestId = ctx.requestId;
+      const customerId = ctx.customerId;
+      after(async () => {
+        try {
+          const outcome = await triggerWorkforceOnCustomerTicketMessage({
+            ticketNumber: ticket,
+            customerName,
+            customerMessage,
+          }).catch(() => ({ action: "skipped" as const }));
+          if (outcome.action === "replied") {
+            await postJobMessage({
+              requestId,
+              ticketNumber: ticket,
+              senderRole: "admin",
+              senderName: "Zainab (Support)",
+              senderId: null,
               recipientRole: "customer",
-            },
-          ],
-          message: outcome.replyText,
-          isInternal: false,
-        }).catch(() => null);
-      }
+              recipientId: customerId,
+              recipients: [
+                { recipientId: customerId || "customer", recipientRole: "customer" },
+              ],
+              message: outcome.replyText,
+              isInternal: false,
+            });
+          }
+        } catch {
+          // The human team still sees the customer's message.
+        }
+      });
     }
 
+    const aiReply = null;
     return NextResponse.json({ success: true, message: created, aiReply });
   } catch (err) {
     void captureActionError("/api/chat/message:POST", err, { area: "chat" });

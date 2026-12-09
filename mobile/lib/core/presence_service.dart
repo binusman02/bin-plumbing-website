@@ -19,6 +19,11 @@ class PresenceService with WidgetsBindingObserver {
   final ValueNotifier<Set<String>> onlineCustomerIds = ValueNotifier<Set<String>>({});
   final ValueNotifier<int> stateVersion = ValueNotifier<int>(0);
 
+  /// ticketNumber -> name of the person currently typing (from realtime broadcasts).
+  final ValueNotifier<Map<String, String>> typingByTicket =
+      ValueNotifier<Map<String, String>>({});
+  final Map<String, Timer> _typingExpiry = {};
+
   RealtimeChannel? _channel;
   Timer? _heartbeatTimer;
   String? _role;
@@ -71,6 +76,7 @@ class PresenceService with WidgetsBindingObserver {
         ..onPresenceSync((_) => _syncState())
         ..onPresenceJoin((_) => _syncState())
         ..onPresenceLeave((_) => _syncState())
+        ..onBroadcast(event: "typing", callback: _onTypingBroadcast)
         ..subscribe((status, [_]) {
           final isSub = status == RealtimeSubscribeStatus.subscribed;
           _subscribed = isSub;
@@ -88,6 +94,48 @@ class PresenceService with WidgetsBindingObserver {
         FlowGuardApiClient.sendPresenceHeartbeat(role: r).catchError((_) {});
         _trackOnline();
       }
+    });
+  }
+
+  void _onTypingBroadcast(Map<String, dynamic> raw) {
+    try {
+      final data = raw["payload"] is Map
+          ? Map<String, dynamic>.from(raw["payload"] as Map)
+          : raw;
+      final ticket = (data["ticketNumber"] ?? "").toString();
+      final senderRole = (data["senderRole"] ?? "").toString();
+      if (ticket.isEmpty || senderRole.isEmpty || senderRole == _role) return;
+      final name = (data["senderName"] ?? senderRole).toString();
+      final next = Map<String, String>.from(typingByTicket.value);
+      _typingExpiry[ticket]?.cancel();
+      if (data["isTyping"] == true) {
+        next[ticket] = name;
+        // Safety net: if the "stopped" signal is lost, clear after 4 seconds.
+        _typingExpiry[ticket] = Timer(const Duration(seconds: 4), () {
+          final cleared = Map<String, String>.from(typingByTicket.value)
+            ..remove(ticket);
+          typingByTicket.value = cleared;
+        });
+      } else {
+        next.remove(ticket);
+      }
+      typingByTicket.value = next;
+    } catch (_) {}
+  }
+
+  /// Tell the other side we are typing (or stopped) in a ticket thread.
+  Future<void> sendTyping({
+    required String ticketNumber,
+    required String senderName,
+    required bool isTyping,
+  }) {
+    final role = _role;
+    if (role == null) return Future.value();
+    return broadcastEvent("typing", {
+      "ticketNumber": ticketNumber,
+      "senderRole": role,
+      "senderName": senderName,
+      "isTyping": isTyping,
     });
   }
 
