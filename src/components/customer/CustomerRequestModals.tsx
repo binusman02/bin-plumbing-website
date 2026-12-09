@@ -65,7 +65,7 @@ export function CustomerRequestDrawer({
   quotations,
   payments = [],
   bankDetails,
-  supportPhone = "+234 800 356 9482",
+  supportPhone = "+2348063298575",
   isPending,
   onClose,
   onOpenChat,

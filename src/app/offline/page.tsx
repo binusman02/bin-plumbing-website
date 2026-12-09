@@ -1,6 +1,7 @@
 import { Phone, RefreshCw, WifiOff } from "lucide-react";
 
-const FLOWGUARD_DISPATCH_PHONE = "+234 800 356 9482";
+const FLOWGUARD_DISPATCH_PHONE = "0806 329 8575";
+const FLOWGUARD_DISPATCH_TEL = "tel:+2348063298575";
 
 export const metadata = {
   title: "Offline",
@@ -8,7 +9,7 @@ export const metadata = {
 };
 
 export default function OfflinePage() {
-  const telHref = `tel:${FLOWGUARD_DISPATCH_PHONE.replace(/\s+/g, "")}`;
+  const telHref = FLOWGUARD_DISPATCH_TEL;
 
   return (
     <main className="flex min-h-dvh flex-col justify-between bg-[#FBF7F0] text-[#14213D]">

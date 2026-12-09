@@ -778,7 +778,7 @@ export default function CustomerPortalClient({
     setShowNewRequestModal(true);
   };
 
-  const telHref = "tel:+2348003569482";
+  const telHref = "tel:+2348063298575";
   const firstName = (currentCustomer.full_name || "there").split(/\s+/)[0];
   const isMorning = new Date().getHours() < 12;
 

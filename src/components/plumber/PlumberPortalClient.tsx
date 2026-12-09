@@ -48,7 +48,7 @@ import type {
   StructuredQuotation,
 } from "@/lib/marketplace";
 
-const FLOWGUARD_SUPPORT_PHONE = "+2348003569482";
+const FLOWGUARD_SUPPORT_PHONE = "+2348063298575";
 
 interface PlumberPortalClientProps {
   initialPlumberId?: string | null;

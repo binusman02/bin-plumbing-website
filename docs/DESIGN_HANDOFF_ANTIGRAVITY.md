@@ -121,4 +121,4 @@ Branch: `feat/ai-workforce` (local commits only; nothing pushed or merged).
 
 ## Questions for the owner
 
-1. **Offline dispatch phone number:** `src/data/company.ts` (`COMPANY`) does not define a static `phone` field (public pages read `settings.company_phone` from the database, which is unavailable offline). For offline banners and `src/app/offline/page.tsx`, I used `+234 800 356 9482` as the fallback hotline. Please confirm the exact Kano dispatch phone number you want hardcoded for offline states.
+1. **Offline dispatch phone number (Resolved):** Updated offline fallback dispatch line across PWA and Flutter to `0806 329 8575` (`tel:+2348063298575`). Bank transfer account number (`8063298575` — without the leading zero) continues to be loaded from database `settings` so it stays editable in Admin Settings.

@@ -16,7 +16,7 @@ import "package:flowguard_plumbing/features/shared/ticket_chat_view.dart";
 import "package:flowguard_plumbing/models/flowguard_models.dart";
 import "package:flowguard_plumbing/theme/app_theme.dart";
 
-const String _kFlowGuardSupportPhone = "+2348003569482";
+const String _kFlowGuardSupportPhone = "+2348063298575";
 
 class PlumberShell extends StatefulWidget {
   final User user;
