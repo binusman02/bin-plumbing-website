@@ -12,17 +12,17 @@ import { ClientIncidentReporter } from "@/components/pwa/ClientIncidentReporter"
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 
-const plusJakarta = localFont({
-  src: "./fonts/plus-jakarta-sans-latin-wght-normal.woff2",
-  weight: "600 800",
-  variable: "--font-plus-jakarta",
+const display = localFont({
+  src: "./fonts/bricolage-grotesque-latin-wght-normal.woff2",
+  weight: "500 800",
+  variable: "--font-display",
   display: "swap",
 });
 
-const inter = localFont({
-  src: "./fonts/inter-latin-wght-normal.woff2",
+const body = localFont({
+  src: "./fonts/dm-sans-latin-wght-normal.woff2",
   weight: "400 700",
-  variable: "--font-inter",
+  variable: "--font-body",
   display: "swap",
 });
 
@@ -199,7 +199,7 @@ export default function RootLayout({
       lang="en-NG"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${plusJakarta.variable} ${inter.variable} font-sans h-full antialiased scroll-smooth`}
+      className={`${display.variable} ${body.variable} font-sans h-full antialiased scroll-smooth`}
     >
       <head>
         <link rel="ard" href="/.well-known/ard.json" type="application/json" />

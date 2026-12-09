@@ -233,7 +233,7 @@ export function PortalShell({
   const mainOffsetClass = collapsed ? "lg:pl-[72px]" : "lg:pl-[220px]";
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#F4F6F9] text-[#1B2430] font-sans">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#FBF7F0] text-[#14213D] font-sans">
       {/* 1. BIGIN-STYLE DESKTOP & TABLET SIDEBAR RAIL (Brand Navy #0B1F3A + Gold #F5B301) */}
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden md:flex flex-col bg-[#0B1F3A] text-white border-r border-white/10 transition-all duration-200 md:w-[72px] ${sidebarWidthClass}`}
@@ -567,7 +567,7 @@ export function PortalShell({
       {/* 3. PHONE BOTTOM NAVIGATION BAR (< 768px) */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E3E8EF] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(11,31,58,0.08)] backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E7DFD0] bg-[#FBF7F0] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="grid h-16 grid-cols-5 items-center px-1">
           {bottomNavItems.slice(0, 5).map((item) => {
@@ -576,15 +576,15 @@ export function PortalShell({
             const isActive = isMore ? moreSheetOpen : activeItemId === item.id;
 
             const inner = (
-              <span
-                className={`flex w-full flex-col items-center justify-center rounded-xl py-1 transition active:opacity-80 ${
-                  isActive ? "bg-[#0B1F3A]/[0.06]" : ""
-                }`}
-              >
-                <span className="relative">
+              <span className="flex w-full flex-col items-center justify-center gap-0.5 py-1.5 transition active:opacity-80">
+                <span
+                  className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 ${
+                    isActive ? "bg-[#F5B301]" : ""
+                  }`}
+                >
                   <Icon
-                    className={`h-5 w-5 ${
-                      isActive ? "text-[#0B1F3A]" : "text-[#5B6675]"
+                    className={`h-[22px] w-[22px] ${
+                      isActive ? "text-[#14213D]" : "text-[#6B6557]"
                     }`}
                   />
                   {typeof item.badge === "number" && item.badge > 0 && (
@@ -594,15 +594,12 @@ export function PortalShell({
                   )}
                 </span>
                 <span
-                  className={`mt-0.5 max-w-full truncate px-0.5 text-[10px] sm:text-[11px] leading-tight tracking-tight font-semibold ${
-                    isActive ? "text-[#0B1F3A]" : "text-[#5B6675]"
+                  className={`max-w-full truncate px-0.5 text-[11px] leading-tight ${
+                    isActive ? "font-bold text-[#14213D]" : "font-medium text-[#6B6557]"
                   }`}
                 >
                   {item.shortLabel || item.label}
                 </span>
-                {isActive && (
-                  <span className="mt-0.5 h-0.5 w-5 rounded-full bg-[#F5B301]" />
-                )}
               </span>
             );
 

@@ -5,13 +5,17 @@ class FlowGuardTheme {
   static const Color navy = Color(0xFF0B1F3A);
   static const Color navyDark = Color(0xFF07152B);
   static const Color gold = Color(0xFFF5B301);
-  static const Color surface = Color(0xFFF8FAFC);
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color mutedText = Color(0xFF64748B);
+  static const Color surface = Color(0xFFFBF7F0);
+  static const Color border = Color(0xFFE7DFD0);
+  static const Color mutedText = Color(0xFF6B6557);
+  static const Color ink = Color(0xFF14213D);
+  static const String displayFont = "Bricolage";
+  static const String bodyFont = "DMSans";
 
   static ThemeData light() {
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: bodyFont,
       colorScheme: ColorScheme.fromSeed(
         seedColor: navy,
         primary: navy,
@@ -22,6 +26,16 @@ class FlowGuardTheme {
     );
 
     return base.copyWith(
+      textTheme: base.textTheme
+          .apply(bodyColor: ink, displayColor: ink)
+          .copyWith(
+            displayLarge: const TextStyle(fontFamily: displayFont, fontWeight: FontWeight.w700, letterSpacing: -1.2),
+            displayMedium: const TextStyle(fontFamily: displayFont, fontWeight: FontWeight.w700, letterSpacing: -0.8),
+            headlineLarge: const TextStyle(fontFamily: displayFont, fontWeight: FontWeight.w700, letterSpacing: -0.6),
+            headlineMedium: const TextStyle(fontFamily: displayFont, fontWeight: FontWeight.w700, letterSpacing: -0.4),
+            headlineSmall: const TextStyle(fontFamily: displayFont, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+            titleLarge: const TextStyle(fontFamily: displayFont, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+          ),
       // Native platform transitions: iOS swipe-back, Android predictive/zoom.
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
@@ -30,11 +44,17 @@ class FlowGuardTheme {
         },
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
-        foregroundColor: navy,
+        backgroundColor: surface,
+        foregroundColor: ink,
         elevation: 0,
-        scrolledUnderElevation: 1,
-        surfaceTintColor: Colors.white,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          fontFamily: displayFont,
+          fontWeight: FontWeight.w700,
+          fontSize: 20,
+          color: ink,
+        ),
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.dark,
@@ -42,8 +62,16 @@ class FlowGuardTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: gold.withValues(alpha: 0.22),
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 68,
+        indicatorColor: gold,
+        indicatorShape: const StadiumBorder(),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(color: selected ? ink : mutedText, size: 24);
+        }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(

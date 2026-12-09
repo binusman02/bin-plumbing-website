@@ -47,6 +47,13 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Bricolage
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque.ttf
+    - family: DMSans
+      fonts:
+        - asset: assets/fonts/DMSans.ttf
   assets:
     - assets/images/flowguard-icon.jpg
     - assets/images/zainab-avatar.jpg
