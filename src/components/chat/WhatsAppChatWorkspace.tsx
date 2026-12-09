@@ -1269,89 +1269,87 @@ export function WhatsAppChatWorkspace({
     <div
       className={
         mobileThreadOpen
-          ? "fixed inset-0 z-50 flex h-[100dvh] w-full max-w-full overflow-hidden bg-[#ECE5DD] md:static md:z-auto md:h-[calc(100vh-11rem)] md:min-h-[520px] md:rounded-2xl md:border md:border-slate-200 md:bg-white md:shadow-sm"
-          : "flex h-[calc(100dvh-9.5rem)] min-h-[440px] w-full max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:h-[calc(100vh-11rem)] md:min-h-[520px]"
+          ? "fixed inset-0 z-50 flex h-[100dvh] w-full max-w-full flex-col overflow-hidden bg-[#FBF7F0] md:static md:z-auto md:h-[calc(100dvh-6.5rem)] md:min-h-[560px]"
+          : "flex h-[calc(100dvh-8.5rem)] min-h-[480px] w-full max-w-full flex-col overflow-hidden bg-[#FBF7F0] md:h-[calc(100dvh-6.5rem)] md:min-h-[560px]"
       }
     >
-      {/* LEFT PANEL: CONVERSATION LIST */}
+      {/* CONVERSATION LIST (standalone full-width view when no chat is open) */}
       <aside
-        className={`flex w-full flex-col border-r border-slate-200 bg-white md:w-80 lg:w-96 ${
-          selectedTicket || targetStatusBanner ? "hidden md:flex" : "flex"
+        className={`flex h-full w-full flex-col bg-[#FBF7F0] ${
+          mobileThreadOpen ? "hidden" : "flex"
         }`}
       >
-        <div className="border-b border-slate-200 p-3.5">
+        <div className="border-b border-[#E7DFD0] px-1 pb-3 pt-1">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[#0B1F3A]">Conversations ({threads.length})</h2>
+            <h2 className="font-heading text-xl font-bold tracking-[-0.02em] text-[#0B1F3A]">
+              Chats
+            </h2>
             <button
               type="button"
               onClick={() => setUnreadOnly((v) => !v)}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                unreadOnly ? "bg-[#0B1F3A] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              className={`min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition ${
+                unreadOnly
+                  ? "bg-[#0B1F3A] text-white"
+                  : "border border-[#E7DFD0] bg-transparent text-[#6B6557] hover:text-[#0B1F3A]"
               }`}
             >
               Unread
             </button>
           </div>
-          <div className="relative mt-2.5">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <div className="relative mt-3">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6557]" />
             <input
               type="search"
               value={listSearch}
               onChange={(e) => setListSearch(e.target.value)}
-              placeholder="Search ticket, customer, message..."
-              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-800 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
+              placeholder="Search..."
+              className="min-h-[44px] w-full rounded-full border border-[#E7DFD0] bg-white pl-10 pr-4 text-base text-[#14213D] placeholder:text-[#6B6557]/70 focus:border-[#0B1F3A] focus:outline-none md:text-sm"
             />
           </div>
         </div>
 
-        <div className="flex-1 divide-y divide-slate-100 overflow-y-auto">
+        <div className="flex-1 divide-y divide-[#E7DFD0] overflow-y-auto">
           {threads.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-              <MessageSquare className="h-8 w-8 text-slate-300" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">{emptyTitle}</p>
-              <p className="mt-1 text-xs text-slate-500">{emptyDescription}</p>
+              <MessageSquare className="h-8 w-8 text-[#6B6557]/40" />
+              <p className="mt-2 font-heading text-base font-bold text-[#0B1F3A]">
+                {emptyTitle}
+              </p>
             </div>
           ) : (
             threads.map((t) => {
-              const active = t.ticket === selectedTicket;
               return (
                 <button
                   key={t.ticket}
                   type="button"
                   onClick={() => handleSelectThread(t.ticket)}
-                  className={`flex w-full items-start gap-3 px-3.5 py-3 text-left transition ${
-                    active ? "bg-[#0B1F3A]/5" : "hover:bg-slate-50"
-                  }`}
+                  className="flex min-h-[72px] w-full items-center gap-3.5 px-1 py-3.5 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
                 >
                   <div className="relative shrink-0">
                     <Avatar name={t.title} src={t.avatarUrl} size="md" />
                     {t.isOnline && (
-                      <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />
+                      <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#FBF7F0] bg-emerald-500" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-[#0B1F3A]">{t.title}</p>
-                      <span className="shrink-0 text-[10px] text-slate-400">
+                      <p className="truncate text-[15px] font-semibold text-[#14213D]">
+                        {t.title}
+                      </p>
+                      <span className="shrink-0 text-xs text-[#6B6557]">
                         {formatTimeShort(t.lastActivity)}
                       </span>
                     </div>
-                    <p className="truncate text-[11px] font-medium text-slate-500">
-                      {t.isOnline ? (
-                        <span className="font-semibold text-emerald-600">{t.statusText} • </span>
-                      ) : null}
-                      {t.subtitle}
-                    </p>
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      <p className="truncate text-xs text-slate-600">
+                    <div className="mt-0.5 flex items-center justify-between gap-2">
+                      <p className="truncate text-xs text-[#6B6557]">
                         {t.lastMessage
                           ? t.lastMessage.deleted_for_everyone
-                            ? "Message deleted"
+                            ? "Deleted"
                             : t.lastMessage.message || "Attachment"
-                          : "No messages yet"}
+                          : "Tap to chat"}
                       </p>
                       {t.unreadCount > 0 && (
-                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F5B301] px-1.5 text-[10px] font-bold text-[#0B1F3A]">
+                        <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#F5B301] px-1.5 text-[11px] font-bold text-[#0B1F3A]">
                           {t.unreadCount}
                         </span>
                       )}
@@ -1364,10 +1362,10 @@ export function WhatsAppChatWorkspace({
         </div>
       </aside>
 
-      {/* RIGHT PANEL: ACTIVE CONVERSATION */}
+      {/* ACTIVE CONVERSATION (standalone full-width view when a chat is open) */}
       <section
-        className={`min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-[#F4F6F9] ${
-          selectedTicket || targetStatusBanner ? "flex" : "hidden md:flex"
+        className={`h-full min-w-0 w-full max-w-full flex-1 flex-col overflow-hidden bg-[#FBF7F0] ${
+          mobileThreadOpen ? "flex" : "hidden"
         }`}
       >
         {!activeThread ? (
@@ -1432,8 +1430,8 @@ export function WhatsAppChatWorkspace({
                     setTargetStatusBanner(null);
                     onTargetChange?.(null, null);
                   }}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10 md:hidden"
-                  aria-label="Back to conversations"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10 md:text-[#0B1F3A] md:hover:bg-[#0B1F3A]/8"
+                  aria-label="Back to chats"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -1563,9 +1561,6 @@ export function WhatsAppChatWorkspace({
                   </div>
                   <p className="mt-3 font-heading text-base font-bold tracking-[-0.02em] text-[#0B1F3A]">
                     Say hello
-                  </p>
-                  <p className="mt-1 text-xs text-[#6B6557]">
-                    Messages and updates appear here live.
                   </p>
                 </div>
               ) : (
