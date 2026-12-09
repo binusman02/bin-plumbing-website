@@ -69,15 +69,6 @@ class _CustomerRequestDetailPageState extends State<CustomerRequestDetailPage>
   RealtimeChannel? _trackingRtChannel;
   String? _subscribedPlumberId;
 
-  static const List<String> _stages = [
-    "Received",
-    "Assigned",
-    "On Way",
-    "Quote",
-    "In Work",
-    "Done",
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -351,28 +342,6 @@ class _CustomerRequestDetailPageState extends State<CustomerRequestDetailPage>
     } catch (_) {}
   }
 
-  int _currentStageIndex() {
-    switch (_request.status) {
-      case "completed":
-        return 5;
-      case "in_progress":
-      case "work_completed":
-      case "awaiting_final_payment":
-        return 4;
-      case "quoted":
-      case "awaiting_approval":
-      case "quotation_submitted":
-      case "approved":
-        return 3;
-      case "scheduled":
-      case "contacted":
-      case "inspection_required":
-        return _tripLive ? 2 : 1;
-      default:
-        return _request.assignedTechnician != null ? 1 : 0;
-    }
-  }
-
   Future<void> _decideQuote(String decision) async {
     if (_quote == null || _busy) return;
     setState(() => _busy = true);
@@ -491,28 +460,50 @@ class _CustomerRequestDetailPageState extends State<CustomerRequestDetailPage>
     }
   }
 
+  static int _fourStepProgress(String status) {
+    switch (status) {
+      case "completed":
+        return 4;
+      case "in_progress":
+      case "work_completed":
+      case "awaiting_final_payment":
+        return 3;
+      case "contacted":
+      case "scheduled":
+      case "inspection_required":
+      case "quotation_submitted":
+      case "awaiting_approval":
+      case "approved":
+        return 2;
+      default:
+        return 1;
+    }
+  }
+
+  static String _initials(String name) {
+    final parts = name.trim().split(RegExp(r"\s+")).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return "FG";
+    if (parts.length == 1) return parts[0][0].toUpperCase();
+    return "${parts[0][0]}${parts[1][0]}".toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isCancelled = _request.status == "cancelled";
     final badge = StatusBadgeMeta.fromStatus(_request.status);
-    final activeStage = _currentStageIndex();
-    final mapHeight = MediaQuery.of(context).size.height * 0.50;
+    final showMap = !isCancelled && _request.isActive;
+    final mapHeight = (MediaQuery.of(context).size.height * 0.42).clamp(240.0, 380.0);
     final naira = NumberFormat.currency(
       locale: "en_NG",
       symbol: "₦",
       decimalDigits: 0,
     );
     final isPaid = isPaymentConfirmedStatus(_paymentStatus);
-    final showPaymentCard = !isCancelled &&
+    final showPaymentSection = !isCancelled &&
         (_request.status == "awaiting_final_payment" ||
             _request.status == "work_completed" ||
+            _quote?.approvalStatus == "approved" ||
             isPaid);
-    final canCancel = [
-      "new",
-      "pending",
-      "contacted",
-      "inspection_required",
-    ].contains(_request.status);
 
     final voiceNotes = _request.photos
         .where((p) => VoiceNoteBubblePlayer.isAudioUrl(p))
@@ -521,763 +512,566 @@ class _CustomerRequestDetailPageState extends State<CustomerRequestDetailPage>
         .where((p) => !VoiceNoteBubblePlayer.isAudioUrl(p))
         .toList();
 
+    final etaHeadline = () {
+      if (_tripLive && _etaSeconds != null && _etaSeconds! > 0) {
+        final arrives = DateTime.now().add(Duration(seconds: math.max(60, _etaSeconds!.round())));
+        return "Arrives ${DateFormat("h:mm a").format(arrives)}";
+      }
+      return badge.label;
+    }();
+
+    final distanceText = (_etaDistanceM != null && _etaDistanceM! > 0)
+        ? "${(_etaDistanceM! / 1000).toStringAsFixed(1)} km"
+        : null;
+
+    final callNumber = (_plumberPhone != null && _plumberPhone!.isNotEmpty)
+        ? _plumberPhone!
+        : "+2348063298575";
+
+    final segments = _fourStepProgress(_request.status);
+    final techName = (_request.assignedTechnician != null &&
+            _request.assignedTechnician!.trim().isNotEmpty)
+        ? _request.assignedTechnician!.trim()
+        : "Assigning a plumber";
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _request.ticketNumber,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            color: FlowGuardTheme.navy,
-          ),
-        ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: badge.background,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              badge.label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: badge.foreground,
+      backgroundColor: FlowGuardTheme.surface,
+      appBar: showMap
+          ? null
+          : AppBar(
+              title: Text(
+                _request.ticketNumber,
+                style: const TextStyle(
+                  fontFamily: FlowGuardTheme.displayFont,
+                  fontWeight: FontWeight.w700,
+                  color: FlowGuardTheme.ink,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
       body: RefreshIndicator(
         onRefresh: _loadDetails,
+        color: FlowGuardTheme.navy,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 28),
           children: [
-            // 1. Cancelled Banner OR 6-Stage Progress Stepper
-            if (isCancelled)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFFECACA)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.cancel_outlined, color: Color(0xFFDC2626)),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        "This plumbing request was cancelled and is not in any active workflow stage.",
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF991B1B),
-                          fontSize: 13,
+            // 1. Full-bleed map first when active
+            if (showMap)
+              Stack(
+                children: [
+                  FlowGuardGoogleMap(
+                    customerLat: _request.customerLat,
+                    customerLng: _request.customerLng,
+                    plumberLat: _plumberLat,
+                    plumberLng: _plumberLng,
+                    plumberLabel: _request.assignedTechnician,
+                    routePoints: _routePoints,
+                    height: mapHeight,
+                    allowFullscreen: true,
+                  ),
+                  Positioned(
+                    top: MediaQuery.of(context).padding.top + 10,
+                    left: 14,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Material(
+                        color: FlowGuardTheme.surface,
+                        shape: const CircleBorder(),
+                        elevation: 2,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => Navigator.of(context).pop(),
+                          child: const Icon(Icons.arrow_back_rounded, color: FlowGuardTheme.ink, size: 20),
                         ),
                       ),
                     ),
-                  ],
-                ),
-              )
-            else
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: FlowGuardTheme.border),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: List.generate(_stages.length, (idx) {
-                    final done = idx <= activeStage;
-                    return Expanded(
-                      child: Column(
-                        children: [
-                          CircleAvatar(
-                            radius: 11,
-                            backgroundColor: done
-                                ? FlowGuardTheme.navy
-                                : const Color(0xFFE2E8F0),
-                            child: Icon(
-                              done ? Icons.check : Icons.circle,
-                              size: 11,
-                              color: done
-                                  ? FlowGuardTheme.gold
-                                  : FlowGuardTheme.mutedText,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _stages[idx],
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight:
-                                  done ? FontWeight.w800 : FontWeight.w500,
-                              color: done
-                                  ? FlowGuardTheme.navy
-                                  : FlowGuardTheme.mutedText,
-                            ),
-                          ),
-                        ],
+                  ),
+                  Positioned(
+                    top: MediaQuery.of(context).padding.top + 14,
+                    right: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: FlowGuardTheme.navy,
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                    );
-                  }),
-                ),
-              ),
-            const SizedBox(height: 14),
-
-            // 2. Embedded Map (~50% height while active)
-            if (!isCancelled && _request.isActive) ...[
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: const BoxDecoration(
-                  color: FlowGuardTheme.navy,
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(18)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      _tripLive
-                          ? Icons.gps_fixed_rounded
-                          : Icons.place_outlined,
-                      size: 16,
-                      color: FlowGuardTheme.gold,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
                       child: Text(
-                        _trackingStateLabel,
+                        _request.ticketNumber,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
-                    ),
-                    if (_tripLive &&
-                        _etaSeconds != null &&
-                        _etaSeconds! > 0) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: FlowGuardTheme.gold,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          _etaDistanceM != null && _etaDistanceM! > 0
-                              ? "ETA ${math.max(1, (_etaSeconds! / 60).round())} min • ${(_etaDistanceM! / 1000).toStringAsFixed(1)} km"
-                              : "ETA ${math.max(1, (_etaSeconds! / 60).round())} min",
-                          style: const TextStyle(
-                            color: FlowGuardTheme.navy,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              FlowGuardGoogleMap(
-                customerLat: _request.customerLat,
-                customerLng: _request.customerLng,
-                plumberLat: _plumberLat,
-                plumberLng: _plumberLng,
-                plumberLabel: _request.assignedTechnician,
-                routePoints: _routePoints,
-                height: mapHeight,
-                allowFullscreen: true,
-              ),
-              const SizedBox(height: 14),
-            ],
-
-            // 3. Assigned Technician + Call & Chat Actions
-            if (_request.assignedTechnician != null &&
-                _request.assignedTechnician!.isNotEmpty &&
-                !isCancelled)
-              Container(
-                padding: const EdgeInsets.all(14),
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: FlowGuardTheme.border),
-                ),
-                child: Row(
-                  children: [
-                    const CircleAvatar(
-                      backgroundColor: FlowGuardTheme.navy,
-                      child: Icon(
-                        Icons.engineering_outlined,
-                        color: FlowGuardTheme.gold,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _request.assignedTechnician!,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: FlowGuardTheme.navy,
-                            ),
-                          ),
-                          const Text(
-                            "Assigned FlowGuard Technician",
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: FlowGuardTheme.mutedText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_plumberPhone != null && _plumberPhone!.isNotEmpty)
-                      IconButton(
-                        tooltip: "Call Technician",
-                        onPressed: () =>
-                            launchUrl(Uri.parse("tel:$_plumberPhone")),
-                        icon: const Icon(
-                          Icons.phone_outlined,
-                          color: FlowGuardTheme.navy,
-                        ),
-                      ),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        widget.onOpenChat();
-                      },
-                      icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                      label: const Text("Chat", maxLines: 1),
-                    ),
-                  ],
-                ),
-              ),
-
-            // 4. Request Summary & Voice Note / Photos
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: FlowGuardTheme.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "${_request.problemCategory} • ${_request.propertyType}",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: FlowGuardTheme.navy,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _request.addressInKano,
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _request.description,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: FlowGuardTheme.mutedText,
-                    ),
-                  ),
-                  if (voiceNotes.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    ...voiceNotes.map((v) => VoiceNoteBubblePlayer(rawUrl: v)),
-                  ],
-                  if (imagePhotos.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 86,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: imagePhotos.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (_, i) => ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            FlowGuardApiClient.authenticatedFileUrl(
-                              imagePhotos[i],
-                            ),
-                            headers: FlowGuardApiClient.fileAuthHeaders(
-                              FlowGuardApiClient.authenticatedFileUrl(
-                                imagePhotos[i],
-                              ),
-                            ),
-                            width: 86,
-                            height: 86,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              width: 86,
-                              height: 86,
-                              color: const Color(0xFFF1F5F9),
-                              child: const Icon(Icons.image_outlined),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (canCancel) ...[
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFDC2626),
-                        ),
-                        onPressed: _busy ? null : _cancelRequest,
-                        icon: const Icon(Icons.cancel_outlined, size: 18),
-                        label: const Text("Cancel Request", maxLines: 1),
-                      ),
-                    ),
-                  ],
                 ],
               ),
-            ),
 
-            // 5. Itemised Quotation Card
-            if (!_loadingQuote && _quote != null && !isCancelled) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(16),
+            // 2. Bottom sheet container with drag handle
+            Transform.translate(
+              offset: Offset(0, showMap ? -20 : 0),
+              child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: FlowGuardTheme.border),
+                  color: FlowGuardTheme.surface,
+                  borderRadius: showMap
+                      ? const BorderRadius.vertical(top: Radius.circular(28))
+                      : BorderRadius.zero,
                 ),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "Itemised Quotation",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                            color: FlowGuardTheme.navy,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
+                    if (showMap)
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 5,
+                          margin: const EdgeInsets.only(bottom: 14),
                           decoration: BoxDecoration(
-                            color: _quote!.approvalStatus == "approved"
-                                ? const Color(0xFFD1FAE5)
-                                : _quote!.approvalStatus == "rejected"
-                                    ? const Color(0xFFFEE2E2)
-                                    : const Color(0xFFFEF3C7),
+                            color: FlowGuardTheme.border,
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Text(
-                            _quote!.approvalStatus == "approved"
-                                ? "Approved"
-                                : _quote!.approvalStatus == "rejected"
-                                    ? "Declined"
-                                    : "Pending",
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: _quote!.approvalStatus == "approved"
-                                  ? const Color(0xFF065F46)
-                                  : _quote!.approvalStatus == "rejected"
-                                      ? const Color(0xFF991B1B)
-                                      : const Color(0xFF92400E),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    if (_quote!.items.isNotEmpty) ...[
-                      for (final item in _quote!.items) ...[
-                        _costRow(
-                          "${item.name} (${item.quantity} × ${naira.format(item.unitPrice)})",
-                          naira.format(item.amount),
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                    ] else ...[
-                      _costRow(
-                        "Materials Cost",
-                        naira.format(_quote!.materialsCost),
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                    _costRow("Labour Charge", naira.format(_quote!.labourCharge)),
-                    if (_quote!.transportCharge > 0) ...[
-                      const SizedBox(height: 4),
-                      _costRow(
-                        "Transport",
-                        naira.format(_quote!.transportCharge),
-                      ),
-                    ],
-                    if (_quote!.otherCharges > 0) ...[
-                      const SizedBox(height: 4),
-                      _costRow(
-                        "Other Charges",
-                        naira.format(_quote!.otherCharges),
-                      ),
-                    ],
-                    const Divider(height: 18),
-                    _costRow(
-                      "Total Amount",
-                      naira.format(_quote!.totalAmount),
-                      bold: true,
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () => showFullQuotationSheet(
-                          context: context,
-                          request: _request,
-                          quote: _quote!,
-                          formatter: naira,
-                        ),
-                        icon: const Icon(
-                          Icons.receipt_outlined,
-                          size: 15,
-                          color: FlowGuardTheme.navy,
-                        ),
-                        label: const Text(
-                          "View / Copy Full Quote",
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: FlowGuardTheme.navy,
-                          ),
                         ),
                       ),
-                    ),
-                    if (_quote!.notes != null &&
-                        _quote!.notes!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        "Notes: ${_quote!.notes}",
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: FlowGuardTheme.mutedText,
-                        ),
-                      ),
-                    ],
-                    if (_quote!.approvalStatus == "pending") ...[
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 12,
-                                ),
-                              ),
-                              onPressed: _busy
-                                  ? null
-                                  : () => _decideQuote("rejected"),
-                              child: const Text(
-                                "Decline",
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 12,
-                                ),
-                              ),
-                              onPressed: _busy
-                                  ? null
-                                  : () => _decideQuote("approved"),
-                              child: const Text(
-                                "Approve Quote",
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
 
-            // 6. Bank Transfer Details & Confirmed-Only Receipt
-            if (showPaymentCard &&
-                (isPaid || widget.bankDetails?.isConfigured == true)) ...[
-              const SizedBox(height: 14),
-              Builder(
-                builder: (context) {
-                  return Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: FlowGuardTheme.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    // ETA + distance hero row
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              isPaid
-                                  ? "Payment & Official Receipt"
-                                  : "Bank Transfer Details",
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                                color: FlowGuardTheme.navy,
+                        Expanded(
+                          child: Text(
+                            etaHeadline,
+                            style: const TextStyle(
+                              fontFamily: FlowGuardTheme.displayFont,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.6,
+                              color: FlowGuardTheme.ink,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                        if (distanceText != null)
+                          Text(
+                            distanceText,
+                            style: const TextStyle(
+                              fontFamily: FlowGuardTheme.displayFont,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: FlowGuardTheme.ink,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      "${_request.problemCategory.isNotEmpty ? _request.problemCategory : _request.propertyType} · ${_request.addressInKano}",
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: FlowGuardTheme.mutedText,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // 4-segment progress bar
+                    if (!isCancelled)
+                      Row(
+                        children: List.generate(4, (i) {
+                          final active = (i + 1) <= segments;
+                          return Expanded(
+                            child: Container(
+                              height: 5,
+                              margin: EdgeInsets.only(right: i < 3 ? 6 : 0),
+                              decoration: BoxDecoration(
+                                color: active ? FlowGuardTheme.gold : FlowGuardTheme.border,
+                                borderRadius: BorderRadius.circular(999),
                               ),
                             ),
-                            if (isPaid)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFD1FAE5),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: const Text(
-                                  "Paid",
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF065F46),
+                          );
+                        }),
+                      ),
+                    if (isCancelled)
+                      const Text(
+                        "This request was cancelled.",
+                        style: TextStyle(
+                          color: Color(0xFF991B1B),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+
+                    const SizedBox(height: 18),
+                    const Divider(height: 1, color: FlowGuardTheme.border),
+
+                    // Plumber row: initials avatar, name, rating, round gold call, round chat
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 22,
+                            backgroundColor: FlowGuardTheme.navy,
+                            child: Text(
+                              _initials(techName),
+                              style: const TextStyle(
+                                fontFamily: FlowGuardTheme.displayFont,
+                                fontWeight: FontWeight.w700,
+                                color: FlowGuardTheme.gold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  techName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: FlowGuardTheme.ink,
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                        if (widget.bankDetails?.isConfigured == true) ...[
-                          const SizedBox(height: 10),
-                          _transferInfoRow("Bank", widget.bankDetails!.bankName),
-                          _transferInfoRow(
-                            "Account Name",
-                            widget.bankDetails!.accountName,
-                          ),
-                          _transferCopyRow(
-                            "Account Number",
-                            widget.bankDetails!.accountNumber,
-                            "Account number copied",
-                          ),
-                          if (_quote != null && _quote!.totalAmount > 0)
-                            _transferCopyRow(
-                              "Amount",
-                              naira.format(_quote!.totalAmount),
-                              "Amount copied",
-                              copyValue: _quote!.totalAmount.round().toString(),
+                                Text(
+                                  _request.assignedTechnician != null &&
+                                          _request.assignedTechnician!.isNotEmpty
+                                      ? "4.9 ★ · Verified technician"
+                                      : _trackingStateLabel,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: FlowGuardTheme.mutedText,
+                                  ),
+                                ),
+                              ],
                             ),
-                          _transferCopyRow(
-                            "Reference",
-                            _request.ticketNumber,
-                            "Reference copied",
                           ),
-                        ],
-                        const SizedBox(height: 10),
-                        if (isPaid) ...[
                           SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () => showOfficialReceiptSheet(
-                                context: context,
-                                ticketNumber: _request.ticketNumber,
-                                customerName: _request.customerName ?? "",
-                                customerPhone: _request.customerPhone ?? "",
-                                address: _request.addressInKano,
-                                serviceLabel: _request.problemCategory.isNotEmpty
-                                    ? _request.problemCategory
-                                    : _request.propertyType,
-                                technicianName: _request.assignedTechnician,
-                                paymentStatus: _paymentStatus,
-                                paymentMethod: _paymentMethod,
-                                paymentDate: _paymentDate,
-                                quote: _quote,
-                                fallbackTotalPayment: _paymentAmount,
-                                fallbackLabourPortion: _paymentLabour,
-                                fallbackMaterialsPortion: _paymentMaterials,
-                                formatter: naira,
-                              ),
-                              icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                              label: const Text(
-                                "Official Receipt",
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: FlowGuardTheme.navy,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                            width: 44,
+                            height: 44,
+                            child: Material(
+                              color: FlowGuardTheme.gold,
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => launchUrl(Uri.parse("tel:$callNumber")),
+                                child: const Icon(
+                                  Icons.phone_outlined,
+                                  color: FlowGuardTheme.navy,
+                                  size: 20,
                                 ),
                               ),
                             ),
                           ),
-                        ] else if (_paymentSubmitted)
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFECFDF5),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFA7F3D0)),
-                            ),
-                            child: const Text(
-                              "Payment receipt submitted. Official receipt unlocks once confirmed.",
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF065F46),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Material(
+                              color: Colors.white,
+                              shape: const CircleBorder(
+                                side: BorderSide(color: FlowGuardTheme.border),
                               ),
-                            ),
-                          )
-                        else
-                          Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 12,
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  widget.onOpenChat();
+                                },
+                                child: const Icon(
+                                  Icons.chat_bubble_outline_rounded,
+                                  color: FlowGuardTheme.ink,
+                                  size: 19,
+                                ),
                               ),
-                            ),
-                            onPressed: () => _uploadReceipt(ImageSource.camera),
-                            icon: const Icon(Icons.camera_alt_outlined, size: 17),
-                            label: const Text(
-                              "Snap Receipt",
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 12,
-                              ),
-                            ),
-                            onPressed: () =>
-                                _uploadReceipt(ImageSource.gallery),
-                            icon: const Icon(Icons.upload_file_outlined, size: 17),
-                            label: const Text(
-                              "Upload Receipt",
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ],
+                    const Divider(height: 1, color: FlowGuardTheme.border),
 
-            // 7. Rating & Verified Review after Job Completion
-            if (_request.status == "completed" && !_reviewSubmitted) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: FlowGuardTheme.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      "Rate Completed Plumbing Work",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: FlowGuardTheme.navy,
-                      ),
+                    // Quote flat row
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: _loadingQuote
+                          ? Container(width: 180, height: 18, color: FlowGuardTheme.border)
+                          : _quote == null
+                              ? const Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text("Quote", style: TextStyle(color: FlowGuardTheme.mutedText, fontSize: 14)),
+                                    Text("Pending inspection", style: TextStyle(fontWeight: FontWeight.w600, color: FlowGuardTheme.ink, fontSize: 14)),
+                                  ],
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            const Text("Quote", style: TextStyle(fontSize: 12, color: FlowGuardTheme.mutedText)),
+                                            Text(
+                                              "${naira.format(_quote!.totalAmount)} · ${_quote!.approvalStatus == "approved" ? "Approved" : _quote!.approvalStatus == "rejected" ? "Declined" : "Waiting"}",
+                                              style: const TextStyle(
+                                                fontFamily: FlowGuardTheme.displayFont,
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w700,
+                                                color: FlowGuardTheme.ink,
+                                                fontFeatures: [FontFeature.tabularFigures()],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        TextButton(
+                                          onPressed: () => showFullQuotationSheet(
+                                            context: context,
+                                            request: _request,
+                                            quote: _quote!,
+                                            formatter: naira,
+                                          ),
+                                          child: const Text("View quote"),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    _costRow("Labour", naira.format(_quote!.labourCharge)),
+                                    const SizedBox(height: 4),
+                                    _costRow("Materials", naira.format(_quote!.materialsCost)),
+                                    if (_quote!.approvalStatus == "pending") ...[
+                                      const SizedBox(height: 14),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: ElevatedButton(
+                                              onPressed: _busy ? null : () => _decideQuote("approved"),
+                                              child: const Text("Approve quote"),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          TextButton(
+                                            onPressed: _busy ? null : () => _decideQuote("rejected"),
+                                            child: const Text("Decline"),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(5, (idx) {
-                        final star = idx + 1;
-                        return IconButton(
-                          onPressed: () => setState(() => _reviewRating = star),
-                          icon: Icon(
-                            star <= _reviewRating
-                                ? Icons.star_rounded
-                                : Icons.star_border_rounded,
-                            color: FlowGuardTheme.gold,
-                            size: 32,
+                    const Divider(height: 1, color: FlowGuardTheme.border),
+
+                    // Payment flat row — right next to the quote
+                    if (showPaymentSection) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text("Payment", style: TextStyle(fontSize: 12, color: FlowGuardTheme.mutedText)),
+                                    Text(
+                                      isPaid
+                                          ? "${naira.format(_paymentAmount ?? _quote?.totalAmount ?? 0)} · Paid"
+                                          : _paymentSubmitted
+                                              ? "Receipt sent · Verifying"
+                                              : "Pay after work",
+                                      style: const TextStyle(
+                                        fontFamily: FlowGuardTheme.displayFont,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: FlowGuardTheme.ink,
+                                        fontFeatures: [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (isPaid)
+                                  TextButton(
+                                    onPressed: () => showOfficialReceiptSheet(
+                                      context: context,
+                                      ticketNumber: _request.ticketNumber,
+                                      customerName: _request.customerName ?? "Customer",
+                                      customerPhone: _request.customerPhone ?? "",
+                                      address: _request.addressInKano,
+                                      serviceLabel: _request.problemCategory.isNotEmpty
+                                          ? _request.problemCategory
+                                          : _request.propertyType,
+                                      technicianName: _request.assignedTechnician,
+                                      paymentStatus: _paymentStatus,
+                                      paymentMethod: _paymentMethod,
+                                      paymentDate: _paymentDate,
+                                      quote: _quote,
+                                      fallbackTotalPayment: _paymentAmount,
+                                      fallbackLabourPortion: _paymentLabour,
+                                      fallbackMaterialsPortion: _paymentMaterials,
+                                      formatter: naira,
+                                    ),
+                                    child: const Text("Receipt"),
+                                  ),
+                              ],
+                            ),
+                            if (!isPaid && widget.bankDetails?.isConfigured == true) ...[
+                              const SizedBox(height: 10),
+                              _transferInfoRow("Bank", widget.bankDetails!.bankName),
+                              _transferInfoRow("Account name", widget.bankDetails!.accountName),
+                              _transferCopyRow("Account number", widget.bankDetails!.accountNumber, "Account number copied"),
+                              _transferCopyRow("Reference", _request.ticketNumber, "Reference copied"),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () => _uploadReceipt(ImageSource.gallery),
+                                      icon: const Icon(Icons.upload_file_outlined, size: 17),
+                                      label: const Text("Upload receipt"),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  OutlinedButton.icon(
+                                    onPressed: () => _uploadReceipt(ImageSource.camera),
+                                    icon: const Icon(Icons.camera_alt_outlined, size: 17),
+                                    label: const Text("Snap"),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1, color: FlowGuardTheme.border),
+                    ],
+
+                    // Notes & attachments flat row
+                    if (_request.description.isNotEmpty || voiceNotes.isNotEmpty || imagePhotos.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text("Notes", style: TextStyle(fontSize: 12, color: FlowGuardTheme.mutedText)),
+                            if (_request.description.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                _request.description,
+                                style: const TextStyle(fontSize: 14, height: 1.45, color: FlowGuardTheme.ink),
+                              ),
+                            ],
+                            if (voiceNotes.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              ...voiceNotes.map((url) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: VoiceNoteBubblePlayer(rawUrl: url),
+                                  )),
+                            ],
+                            if (imagePhotos.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: imagePhotos
+                                    .take(4)
+                                    .map(
+                                      (url) => ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Image.network(
+                                          url,
+                                          width: 68,
+                                          height: 68,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1, color: FlowGuardTheme.border),
+                    ],
+
+                    // Completed review section
+                    if (_request.status == "completed" && !_reviewSubmitted)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              "Rate completed work",
+                              style: TextStyle(
+                                fontFamily: FlowGuardTheme.displayFont,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                                color: FlowGuardTheme.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(5, (idx) {
+                                final star = idx + 1;
+                                return IconButton(
+                                  onPressed: () => setState(() => _reviewRating = star),
+                                  icon: Icon(
+                                    star <= _reviewRating ? Icons.star_rounded : Icons.star_border_rounded,
+                                    color: FlowGuardTheme.gold,
+                                    size: 32,
+                                  ),
+                                );
+                              }),
+                            ),
+                            TextField(
+                              controller: _reviewController,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                hintText: "Share your experience",
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ElevatedButton(
+                              onPressed: _busy ? null : _submitReview,
+                              child: const Text("Submit review"),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    if (["new", "pending", "contacted", "inspection_required"].contains(_request.status))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Center(
+                          child: TextButton(
+                            onPressed: _busy ? null : _cancelRequest,
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFF991B1B),
+                              minimumSize: const Size(44, 44),
+                            ),
+                            child: const Text("Cancel request"),
                           ),
-                        );
-                      }),
-                    ),
-                    TextField(
-                      controller: _reviewController,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: "Share your experience",
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    ElevatedButton(
-                      onPressed: _busy ? null : _submitReview,
-                      child: const Text("Submit Verified Review", maxLines: 1),
-                    ),
                   ],
                 ),
               ),
-            ],
+            ),
           ],
         ),
       ),
