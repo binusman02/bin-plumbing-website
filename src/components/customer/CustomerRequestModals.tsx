@@ -7,7 +7,6 @@ import { LiveMap, type LiveMapMarker } from "@/components/map/LiveMap";
 import { QuotationPreviewModal, type QuotationPreviewData } from "@/components/portal/QuotationPreviewModal";
 import { Avatar } from "@/components/ui";
 import { ClassicSelect } from "@/components/ui/ClassicSelect";
-import { COMPANY } from "@/data/company";
 import { useNowTick, useRoadRoute } from "@/hooks/useLiveTracking";
 import { formatNGN } from "@/lib/currency";
 import { calculateDistanceKm, formatDistance } from "@/lib/geo";
@@ -66,7 +65,7 @@ export function CustomerRequestDrawer({
   quotations,
   payments = [],
   bankDetails,
-  supportPhone = COMPANY.phone,
+  supportPhone = "+234 800 356 9482",
   isPending,
   onClose,
   onOpenChat,

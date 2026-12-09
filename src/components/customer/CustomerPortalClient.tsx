@@ -16,7 +16,6 @@ import {
   WifiOff,
   Wrench,
 } from "lucide-react";
-import { COMPANY } from "@/data/company";
 import { pushUrlIfChanged } from "@/lib/history";
 import { WhatsAppChatWorkspace } from "@/components/chat/WhatsAppChatWorkspace";
 import { ProfileManager } from "@/components/portal/ProfileManager";
@@ -779,7 +778,7 @@ export default function CustomerPortalClient({
     setShowNewRequestModal(true);
   };
 
-  const telHref = `tel:${COMPANY.phone.replace(/\s+/g, "")}`;
+  const telHref = "tel:+2348003569482";
   const firstName = (currentCustomer.full_name || "there").split(/\s+/)[0];
   const isMorning = new Date().getHours() < 12;
 
