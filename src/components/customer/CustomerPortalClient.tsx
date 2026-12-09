@@ -46,7 +46,7 @@ import {
 } from "@/hooks/useLiveTracking";
 import { usePortalRealtimeChat } from "@/hooks/usePortalRealtimeChat";
 import { broadcastRealtimeEvent, useRealtimeHub } from "@/lib/realtime-hub";
-import { formatDateTime, formatNGN } from "@/lib/currency";
+import { formatNGN } from "@/lib/currency";
 import { calculateDistanceKm, formatDistance } from "@/lib/geo";
 import {
   CUSTOMER_TRACKING_COPY,
@@ -1167,12 +1167,18 @@ export default function CustomerPortalClient({
                 const badge = getStatusMeta(req.status);
                 const hasSignal = hasRequestSignal(req);
                 const price = getJobPrice(req.ticket_number);
+                const area = (req.address_in_kano || "Kano").split(",")[0]?.trim() || "Kano";
+                const shortArea = area.length > 26 ? `${area.slice(0, 24).trim()}…` : area;
+                const d = new Date(req.created_at);
+                const shortDate = Number.isNaN(d.getTime())
+                  ? ""
+                  : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
                 return (
                   <button
                     key={req.id}
                     type="button"
                     onClick={() => openRequestDetail(req)}
-                    className="flex min-h-[68px] w-full items-center justify-between gap-3 py-3.5 text-left transition active:opacity-75"
+                    className="flex min-h-[72px] w-full items-center justify-between gap-3 py-4 text-left transition active:opacity-75"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -1182,23 +1188,27 @@ export default function CustomerPortalClient({
                             aria-hidden="true"
                           />
                         )}
-                        <p className="truncate text-sm font-bold text-[#14213D]">
+                        <p className="truncate text-[15px] font-semibold text-[#14213D]">
                           {req.problem_category || req.property_type}
                         </p>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-[#6B6557]">
-                        {req.address_in_kano} · {formatDateTime(req.created_at)}
+                      <p className="mt-1 truncate text-xs text-[#6B6557]">
+                        {shortArea}
+                        {shortDate ? ` · ${shortDate}` : ""}
                       </p>
                     </div>
-                    <div className="shrink-0 text-right">
-                      {price != null && (
-                        <p className="font-heading text-sm font-bold tabular-nums text-[#14213D]">
-                          {formatNGN(price)}
-                        </p>
-                      )}
-                      <span className="text-xs font-semibold text-[#6B6557]">
-                        {badge.label}
-                      </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <div className="text-right">
+                        {price != null && (
+                          <p className="font-heading text-sm font-bold tabular-nums text-[#0B1F3A]">
+                            {formatNGN(price)}
+                          </p>
+                        )}
+                        <span className="inline-block rounded-full bg-[#0B1F3A]/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#14213D]">
+                          {badge.label}
+                        </span>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-[#6B6557]/70" />
                     </div>
                   </button>
                 );

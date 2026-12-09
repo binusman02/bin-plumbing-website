@@ -6,7 +6,6 @@ import {
   ChevronRight,
   LayoutDashboard,
   Loader2,
-  MapPin,
   MessageSquare,
   Navigation,
   Phone,
@@ -36,7 +35,7 @@ import { useNowTick, useRoadRoute } from "@/hooks/useLiveTracking";
 import { usePlumberLocationSharing } from "@/hooks/usePlumberLocationSharing";
 import { usePortalRealtimeChat } from "@/hooks/usePortalRealtimeChat";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
-import { formatDateTime, formatNGN } from "@/lib/currency";
+import { formatNGN } from "@/lib/currency";
 import { calculateDistanceKm, formatDistance } from "@/lib/geo";
 import { deriveJobTripState, formatAgo } from "@/lib/live-location";
 import { broadcastRealtimeEvent, useRealtimeHub } from "@/lib/realtime-hub";
@@ -52,6 +51,43 @@ import type {
 } from "@/lib/marketplace";
 
 const FLOWGUARD_SUPPORT_PHONE = "+2348063298575";
+
+function shortArea(address?: string | null): string {
+  const raw = (address || "Kano").trim();
+  const first = raw.split(",")[0]?.trim() || raw;
+  return first.length > 26 ? `${first.slice(0, 24).trim()}…` : first;
+}
+
+function shortDate(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+function compactStatus(status: RequestStatus): { label: string; tone: string } {
+  switch (status) {
+    case "completed":
+    case "work_completed":
+      return { label: "Done", tone: "bg-emerald-50 text-emerald-800" };
+    case "cancelled":
+      return { label: "Cancelled", tone: "bg-[#E7DFD0]/60 text-[#6B6557]" };
+    case "in_progress":
+      return { label: "Working", tone: "bg-[#F5B301]/20 text-[#0B1F3A]" };
+    case "awaiting_approval":
+    case "quotation_submitted":
+      return { label: "Quote", tone: "bg-[#F5B301]/20 text-[#0B1F3A]" };
+    case "awaiting_final_payment":
+      return { label: "Pay", tone: "bg-[#F5B301]/25 text-[#0B1F3A]" };
+    case "scheduled":
+    case "approved":
+      return { label: "Booked", tone: "bg-[#0B1F3A]/8 text-[#0B1F3A]" };
+    case "inspection_required":
+      return { label: "Inspect", tone: "bg-[#0B1F3A]/8 text-[#0B1F3A]" };
+    default:
+      return { label: "New", tone: "bg-[#0B1F3A]/8 text-[#0B1F3A]" };
+  }
+}
 
 interface PlumberPortalClientProps {
   initialPlumberId?: string | null;
@@ -1110,14 +1146,14 @@ export default function PlumberPortalClient({
             ) : (
               <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
                 {laterJobs.slice(0, 6).map((job) => {
-                  const badge = getStatusMeta(job.status);
+                  const chip = compactStatus(job.status);
                   const hasSignal = hasJobSignal(job);
                   return (
                     <button
                       key={job.id}
                       type="button"
                       onClick={() => openJobDetail(job)}
-                      className="flex min-h-[64px] w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
+                      className="flex min-h-[68px] w-full items-center justify-between gap-3 py-4 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -1127,17 +1163,22 @@ export default function PlumberPortalClient({
                               title="Updated job"
                             />
                           )}
-                          <p className="truncate text-sm font-semibold text-[#14213D]">
+                          <p className="truncate text-[15px] font-semibold text-[#14213D]">
                             {job.problem_category || job.property_type}
                           </p>
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-[#6B6557]">
-                          {job.address_in_kano} · {job.ticket_number}
+                        <p className="mt-1 truncate text-xs text-[#6B6557]">
+                          {shortArea(job.address_in_kano)} · {shortDate(job.created_at)}
                         </p>
                       </div>
-                      <span className="shrink-0 text-xs font-semibold text-[#6B6557]">
-                        {badge.label}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${chip.tone}`}
+                        >
+                          {chip.label}
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-[#6B6557]/70" />
+                      </div>
                     </button>
                   );
                 })}
@@ -1148,7 +1189,7 @@ export default function PlumberPortalClient({
       )}
 
       {activeTab === "jobs" && (
-        <div className="space-y-4">
+        <div className="mx-auto max-w-3xl space-y-4 pt-1">
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {(
               [
@@ -1175,7 +1216,7 @@ export default function PlumberPortalClient({
                 key={chip.id}
                 type="button"
                 onClick={() => setJobFilter(chip.id)}
-                className={`min-h-[44px] shrink-0 rounded-full px-4 text-xs font-semibold transition-colors ${
+                className={`min-h-[40px] shrink-0 rounded-full px-4 text-xs font-semibold transition-colors ${
                   jobFilter === chip.id
                     ? "bg-[#0B1F3A] text-white"
                     : "border border-[#E7DFD0] bg-transparent text-[#6B6557] hover:text-[#0B1F3A]"
@@ -1196,19 +1237,16 @@ export default function PlumberPortalClient({
               return true;
             });
             return visibleJobs.length === 0 ? (
-              <div className="border-t border-[#E7DFD0] py-12 text-center">
+              <div className="border-t border-[#E7DFD0] py-14 text-center">
                 <Wrench className="mx-auto mb-3 h-8 w-8 text-[#6B6557]/40" />
                 <p className="font-heading text-base font-bold text-[#0B1F3A]">
-                  {jobFilter === "all" ? "No assigned jobs yet" : `No ${jobFilter} jobs`}
-                </p>
-                <p className="mt-1 text-xs text-[#6B6557]">
-                  Jobs assigned to you in Kano will appear here.
+                  {jobFilter === "all" ? "No jobs yet" : `No ${jobFilter} jobs`}
                 </p>
               </div>
             ) : (
               <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
                 {visibleJobs.map((job) => {
-                  const badge = getStatusMeta(job.status);
+                  const chip = compactStatus(job.status);
                   const hasSignal = hasJobSignal(job);
                   return (
                     <button
@@ -1225,21 +1263,22 @@ export default function PlumberPortalClient({
                               title="Updated job"
                             />
                           )}
-                          <p className="truncate text-sm font-semibold text-[#14213D]">
+                          <p className="truncate text-[15px] font-semibold text-[#14213D]">
                             {job.problem_category || job.property_type}
                           </p>
                         </div>
-                        <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-[#6B6557]">
-                          <MapPin className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{job.address_in_kano}</span>
-                        </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[#6B6557]">
-                          {job.ticket_number} · {formatDateTime(job.created_at)}
+                        <p className="mt-1 truncate text-xs text-[#6B6557]">
+                          {shortArea(job.address_in_kano)} · {shortDate(job.created_at)}
                         </p>
                       </div>
-                      <span className="shrink-0 text-xs font-semibold text-[#0B1F3A]">
-                        {badge.label}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${chip.tone}`}
+                        >
+                          {chip.label}
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-[#6B6557]/70" />
+                      </div>
                     </button>
                   );
                 })}

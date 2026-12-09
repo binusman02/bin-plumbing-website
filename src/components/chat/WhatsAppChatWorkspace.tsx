@@ -1423,8 +1423,8 @@ export function WhatsAppChatWorkspace({
         ) : (
           <>
             {/* Thread Header */}
-            <header className="flex items-center justify-between gap-2.5 border-b border-white/10 bg-[#0B1F3A] px-3 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] text-white md:border-slate-200 md:bg-white md:px-4 md:py-3 md:pt-3 md:text-[#0B1F3A]">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <header className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#0B1F3A] px-3.5 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white md:border-[#E7DFD0] md:bg-[#FBF7F0] md:px-5 md:py-3.5 md:pt-3.5 md:text-[#0B1F3A]">
+              <div className="flex min-w-0 items-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -1432,7 +1432,7 @@ export function WhatsAppChatWorkspace({
                     setTargetStatusBanner(null);
                     onTargetChange?.(null, null);
                   }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10 md:hidden"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10 md:hidden"
                   aria-label="Back to conversations"
                 >
                   <ArrowLeft className="h-5 w-5" />
@@ -1440,28 +1440,25 @@ export function WhatsAppChatWorkspace({
                 <Avatar name={activeThread.title} src={activeThread.avatarUrl} size="sm" />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-bold text-white md:text-[#0B1F3A]">
+                    <p className="truncate font-heading text-[15px] font-bold tracking-[-0.02em] text-white md:text-[#0B1F3A]">
                       {activeThread.title}
                     </p>
                     {activeThread.req && (
-                      <span
-                        className={`hidden sm:inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          getStatusMeta(activeThread.req.status).className
-                        }`}
-                      >
+                      <span className="hidden rounded-full bg-[#0B1F3A]/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#14213D] md:inline-flex">
                         {getStatusMeta(activeThread.req.status).label}
                       </span>
                     )}
                   </div>
-                  <p className="truncate text-[11px] text-slate-300 md:text-slate-500">
+                  <p className="truncate text-xs text-white/70 md:text-[#6B6557]">
                     {typingInfo?.ticket === activeThread.ticket ? (
-                      <span className="font-semibold text-[#F5B301] md:text-emerald-600">
-                        {typingInfo.name} is typing...
+                      <span className="font-semibold text-[#F5B301] md:text-emerald-700">
+                        Typing...
                       </span>
                     ) : activeThread.isOnline ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300 md:text-emerald-600">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300 md:text-emerald-700">
                         <span className="inline-block h-2 w-2 rounded-full bg-emerald-400 md:bg-emerald-500" />
-                        {activeThread.statusText} • {activeThread.ticket}
+                        <span>{activeThread.statusText}</span>
+                        <span className="hidden md:inline">· {activeThread.ticket}</span>
                       </span>
                     ) : (
                       (() => {
@@ -1474,9 +1471,7 @@ export function WhatsAppChatWorkspace({
                         const lastSeen = targetUserId
                           ? formatLastSeen(presence.lastSeenMap?.[targetUserId])
                           : null;
-                        return lastSeen
-                          ? `${lastSeen} • ${activeThread.ticket}`
-                          : `Offline • ${activeThread.subtitle}`;
+                        return lastSeen ? lastSeen : "Offline";
                       })()
                     )}
                   </p>
@@ -1488,7 +1483,7 @@ export function WhatsAppChatWorkspace({
                   setThreadSearchOpen((v) => !v);
                   setThreadSearch("");
                 }}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 md:border-slate-200 md:bg-transparent md:text-slate-600 md:hover:bg-slate-50"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/85 transition hover:bg-white/10 md:border md:border-[#E7DFD0] md:bg-white md:text-[#0B1F3A] md:hover:bg-[#0B1F3A]/5"
                 aria-label="Search in conversation"
               >
                 <Search className="h-4 w-4" />
@@ -1547,7 +1542,7 @@ export function WhatsAppChatWorkspace({
             )}
 
             {/* Messages Feed */}
-            <div className="relative flex-1 overflow-hidden">
+            <div className="relative flex-1 overflow-hidden bg-[#FBF7F0]">
               <div
                 ref={messagesFeedRef}
                 onScroll={() => {
@@ -1562,8 +1557,16 @@ export function WhatsAppChatWorkspace({
                 className="h-full space-y-3 overflow-y-auto p-4"
               >
               {threadMessages.length === 0 ? (
-                <div className="flex h-full items-center justify-center text-xs text-slate-500">
-                  No messages in this conversation yet. Send a message below to begin.
+                <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0B1F3A]/8 text-[#0B1F3A]">
+                    <MessageSquare className="h-5 w-5" />
+                  </div>
+                  <p className="mt-3 font-heading text-base font-bold tracking-[-0.02em] text-[#0B1F3A]">
+                    Say hello
+                  </p>
+                  <p className="mt-1 text-xs text-[#6B6557]">
+                    Messages and updates appear here live.
+                  </p>
                 </div>
               ) : (
                 threadMessages.map((msg, idx) => {
@@ -1907,16 +1910,16 @@ export function WhatsAppChatWorkspace({
                     type="button"
                     onClick={startVoiceRecording}
                     disabled={isPending || uploading}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E7DFD0] bg-white text-[#0B1F3A] hover:bg-[#0B1F3A]/5 disabled:opacity-40"
                     aria-label="Record voice note"
                     title="Record voice note"
                   >
-                    <Mic className="h-4 w-4 text-[#0B1F3A]" />
+                    <Mic className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#E7DFD0] bg-white text-[#6B6557] hover:text-[#0B1F3A]"
                     aria-label="Attach file"
                   >
                     <Paperclip className="h-4 w-4" />
@@ -1931,14 +1934,14 @@ export function WhatsAppChatWorkspace({
                         handleSend();
                       }
                     }}
-                    placeholder="Type a message..."
-                    className="max-h-28 min-h-[40px] min-w-0 flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
+                    placeholder="Message..."
+                    className="max-h-28 min-h-[44px] min-w-0 flex-1 resize-none rounded-full border border-[#E7DFD0] bg-white px-4 py-2.5 text-base text-[#14213D] placeholder:text-[#6B6557]/70 focus:border-[#0B1F3A] focus:outline-none md:text-sm"
                   />
                   <button
                     type="button"
                     onClick={handleSend}
                     disabled={uploading || (!draft.trim() && !pendingFile)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0B1F3A] text-xs font-bold text-white transition hover:bg-[#0B1F3A]/90 disabled:opacity-40 sm:w-auto sm:px-4"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#F5B301] text-sm font-bold text-[#0B1F3A] active:scale-[0.96] transition-transform duration-150 disabled:opacity-40 sm:w-auto sm:px-5"
                     aria-label="Send message"
                   >
                     {uploading ? (
