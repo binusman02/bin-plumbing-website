@@ -3,23 +3,19 @@
 import { startTransition as startBackgroundTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Crosshair,
-  DollarSign,
   LayoutDashboard,
   Loader2,
   MapPin,
   MessageSquare,
   Navigation,
   Phone,
-  RefreshCw,
   User,
+  WifiOff,
   Wrench,
 } from "lucide-react";
 import { WhatsAppChatWorkspace } from "@/components/chat/WhatsAppChatWorkspace";
 import { pushUrlIfChanged } from "@/lib/history";
-import { LiveMap, type LiveMapMarker } from "@/components/map/LiveMap";
 import { ProfileManager } from "@/components/portal/ProfileManager";
-import { ClassicSelect } from "@/components/ui/ClassicSelect";
 import {
   markPlumberArrivedAction,
   postCommunicationMessageAction,
@@ -39,7 +35,7 @@ import { usePortalRealtimeChat } from "@/hooks/usePortalRealtimeChat";
 import { useScreenWakeLock } from "@/hooks/useScreenWakeLock";
 import { formatDateTime, formatNGN } from "@/lib/currency";
 import { calculateDistanceKm, formatDistance } from "@/lib/geo";
-import { deriveJobTripState, describeAccuracy, formatAgo } from "@/lib/live-location";
+import { deriveJobTripState, formatAgo } from "@/lib/live-location";
 import { broadcastRealtimeEvent, useRealtimeHub } from "@/lib/realtime-hub";
 import { getStatusMeta } from "@/lib/status-styles";
 import type {
@@ -51,6 +47,8 @@ import type {
   ServiceRequestRecord,
   StructuredQuotation,
 } from "@/lib/marketplace";
+
+const FLOWGUARD_SUPPORT_PHONE = "+2348003569482";
 
 interface PlumberPortalClientProps {
   initialPlumberId?: string | null;
@@ -66,7 +64,7 @@ interface PlumberPortalClientProps {
   messages: JobMessage[];
 }
 
-type PlumberTab = "home" | "jobs" | "messages" | "earnings" | "profile";
+type PlumberTab = "home" | "jobs" | "messages" | "profile";
 
 export default function PlumberPortalClient({
   initialPlumberId = null,
@@ -105,10 +103,24 @@ export default function PlumberPortalClient({
     }
   }, []);
 
+  const [isOffline, setIsOffline] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncOnline = () => setIsOffline(!window.navigator.onLine);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
+  }, []);
+
   useEffect(() => {
     const syncFromUrl = () => {
       const sp = new URLSearchParams(window.location.search);
-      const param = sp.get("tab") as PlumberTab | null;
+      const param = sp.get("tab");
       const ticketParam = sp.get("ticket");
       const messageParam = sp.get("message");
 
@@ -118,14 +130,10 @@ export default function PlumberPortalClient({
         setChatNavKey(`url-${ticketParam || ""}-${messageParam || ""}`);
       }
 
-      if (
-        param === "home" ||
-        param === "jobs" ||
-        param === "messages" ||
-        param === "earnings" ||
-        param === "profile"
-      ) {
+      if (param === "home" || param === "jobs" || param === "messages" || param === "profile") {
         setActiveTabState(param);
+      } else if (param === "earnings") {
+        setActiveTabState("profile");
       } else if (messageParam || ticketParam) {
         setActiveTabState("messages");
       } else {
@@ -287,17 +295,13 @@ export default function PlumberPortalClient({
     [activeFieldJobs]
   );
 
-  const [overviewMapJobId, setOverviewMapJobId] = useState<string>("");
-  const [focusMarkerId, setFocusMarkerId] = useState<string | null>(null);
-  const [focusSeq, setFocusSeq] = useState(0);
-
   const activeOverviewJob = useMemo(
     () =>
-      activeFieldJobs.find((j) => j.id === overviewMapJobId) ||
+      activeFieldJobs.find((j) => deriveJobTripState(j.history) === "on_the_way") ||
       activeFieldJobs.find((j) => j.customer_lat != null && j.customer_lng != null) ||
       activeFieldJobs[0] ||
       null,
-    [activeFieldJobs, overviewMapJobId]
+    [activeFieldJobs]
   );
 
   const hasActiveFieldJob = activeFieldTickets.length > 0;
@@ -331,7 +335,6 @@ export default function PlumberPortalClient({
 
   const {
     route: overviewRoadRoute,
-    status: overviewRouteStatus,
     retry: retryOverviewRoute,
   } = useRoadRoute({
     as: "plumber",
@@ -454,41 +457,36 @@ export default function PlumberPortalClient({
     );
   }
 
-  // Authenticated Dashboard -> Shared PortalShell
+  // Authenticated Dashboard -> Shared PortalShell (4 tabs: Today, Jobs, Chat, Me)
   const navGroups: PortalNavGroup[] = [
     {
       label: "Workspace",
       items: [
-        { id: "home", label: "Home", icon: LayoutDashboard, onClick: () => setActiveTab("home") },
+        { id: "home", label: "Today", icon: LayoutDashboard, onClick: () => setActiveTab("home") },
         {
           id: "jobs",
-          label: "Assigned Jobs",
+          label: "Jobs",
           icon: Wrench,
           badge: unseenJobsCount || undefined,
           onClick: () => setActiveTab("jobs"),
         },
         {
           id: "messages",
-          label: "Messages",
+          label: "Chat",
           icon: MessageSquare,
           badge: unreadMessagesCount || undefined,
           onClick: () => setActiveTab("messages"),
         },
-        { id: "earnings", label: "Earnings", icon: DollarSign, onClick: () => setActiveTab("earnings") },
+        { id: "profile", label: "Me", icon: User, onClick: () => setActiveTab("profile") },
       ],
-    },
-    {
-      label: "Account",
-      items: [{ id: "profile", label: "Profile", icon: User, onClick: () => setActiveTab("profile") }],
     },
   ];
 
   const bottomNavItems = [
-    { id: "home", label: "Home", icon: LayoutDashboard, onClick: () => setActiveTab("home") },
+    { id: "home", label: "Today", icon: LayoutDashboard, onClick: () => setActiveTab("home") },
     { id: "jobs", label: "Jobs", icon: Wrench, onClick: () => setActiveTab("jobs") },
-    { id: "messages", label: "Messages", icon: MessageSquare, onClick: () => setActiveTab("messages") },
-    { id: "earnings", label: "Earnings", icon: DollarSign, onClick: () => setActiveTab("earnings") },
-    { id: "profile", label: "Profile", icon: User, onClick: () => setActiveTab("profile") },
+    { id: "messages", label: "Chat", icon: MessageSquare, onClick: () => setActiveTab("messages") },
+    { id: "profile", label: "Me", icon: User, onClick: () => setActiveTab("profile") },
   ];
 
   const openJobDetail = (job: ServiceRequestRecord) => {
@@ -764,22 +762,69 @@ export default function PlumberPortalClient({
   };
 
   const pageTitleMap: Record<PlumberTab, string> = {
-    home: "Overview",
-    jobs: "Assigned Jobs",
-    messages: "Job Messages",
-    earnings: "Earnings & Payouts",
-    profile: "Technician Profile",
+    home: "Today",
+    jobs: "Jobs",
+    messages: "Chat",
+    profile: "Me",
   };
+
+  const completedJobsCount = myJobs.filter((j) =>
+    ["work_completed", "completed"].includes(j.status)
+  ).length;
+
+  const todayDateStr = new Date(nowMs).toDateString();
+  const earnedToday = myPayments
+    .filter((p) => {
+      if (p.verification_status !== "verified") return false;
+      const d = new Date(p.payment_date || p.created_at);
+      return !Number.isNaN(d.getTime()) && d.toDateString() === todayDateStr;
+    })
+    .reduce((sum, p) => sum + Number(p.plumber_payable || 0), 0);
+
+  const laterJobs = myJobs.filter((j) => j.id !== activeOverviewJob?.id);
+
+  const activeDistanceLabel = (() => {
+    if (!activeOverviewJob) return null;
+    if (overviewRoadRoute?.ok && overviewRoadRoute.distanceM != null) {
+      return formatDistance(overviewRoadRoute.distanceM / 1000);
+    }
+    if (
+      plumberCoords &&
+      activeOverviewJob.customer_lat != null &&
+      activeOverviewJob.customer_lng != null
+    ) {
+      return formatDistance(
+        calculateDistanceKm(
+          plumberCoords.lat,
+          plumberCoords.lng,
+          activeOverviewJob.customer_lat,
+          activeOverviewJob.customer_lng
+        )
+      );
+    }
+    return null;
+  })();
+
+  const activeEtaMins =
+    overviewRoadRoute?.ok && overviewRoadRoute.durationS != null
+      ? Math.max(1, Math.round(overviewRoadRoute.durationS / 60))
+      : null;
+
+  const activeTripState = activeOverviewJob
+    ? deriveJobTripState(activeOverviewJob.history)
+    : "idle";
+
+  const isMorning = new Date(nowMs).getHours() < 12;
 
   return (
     <PortalShell
-      portalTitle="Technician Portal"
+      portalTitle="FlowGuard"
       pageTitle={pageTitleMap[activeTab]}
       navGroups={navGroups}
       activeItemId={activeTab}
       bottomNavItems={bottomNavItems}
       userName={currentPlumber.full_name}
-      userRoleLabel={currentPlumber.application_ref || "Approved Plumber"}
+      userRoleLabel={currentPlumber.application_ref || "Verified Plumber"}
       userAvatarUrl={currentPlumber.avatar_url || null}
       portalRole="plumber"
       onNotificationNavigate={(dest, navReq) => {
@@ -797,8 +842,8 @@ export default function PlumberPortalClient({
           if (typeof window !== "undefined") {
             pushUrlIfChanged(navReq?.destination || dest);
           }
-        } else if (dest.includes("tab=earnings")) {
-          setActiveTab("earnings");
+        } else if (dest.includes("tab=earnings") || dest.includes("tab=profile")) {
+          setActiveTab("profile");
         } else {
           setActiveTab("jobs");
         }
@@ -809,543 +854,256 @@ export default function PlumberPortalClient({
       unreadCount={unseenJobsCount}
       globalSearch={searchQuery}
       onGlobalSearchChange={setSearchQuery}
-      searchPlaceholder="Search assigned jobs..."
+      searchPlaceholder="Search jobs..."
       storageKey="bin_plumber_sidebar_collapsed"
     >
-      {activeTab === "home" && (
-        <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <span
-                  className={`mt-1 inline-flex h-2.5 w-2.5 shrink-0 rounded-full ${
-                    locationSharing.phase === "active"
-                      ? "bg-emerald-500 animate-pulse"
-                      : locationSharing.phase === "starting" ||
-                        locationSharing.phase === "weak_signal" ||
-                        locationSharing.phase === "offline" ||
-                        locationSharing.phase === "gps_timeout"
-                      ? "bg-amber-500"
-                      : locationSharing.phase === "permission_denied" ||
-                        locationSharing.phase === "update_failed" ||
-                        locationSharing.phase === "not_allowed"
-                      ? "bg-red-500"
-                      : "bg-slate-400"
-                  }`}
-                />
-                <div className="space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-xs font-bold text-[#0B1F3A]">
-                      {locationSharing.phase === "active"
-                        ? "Location active"
-                        : locationSharing.phase === "starting"
-                        ? "GPS connecting"
-                        : locationSharing.phase === "permission_denied"
-                        ? "Permission required"
-                        : locationSharing.phase === "weak_signal"
-                        ? "Weak GPS signal"
-                        : locationSharing.phase === "offline"
-                        ? "Connection lost"
-                        : locationSharing.phase === "update_failed" ||
-                          locationSharing.phase === "gps_timeout" ||
-                          locationSharing.phase === "gps_unavailable"
-                        ? "Location unavailable"
-                        : locationSharing.phase === "not_allowed"
-                        ? "Approval required"
-                        : "GPS off"}
-                    </p>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                        isAvailable
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {isAvailable ? "On Duty" : "Off Duty"}
-                    </span>
-                    {locationSharing.accuracyM != null && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {describeAccuracy(locationSharing.accuracyM).label}
-                      </span>
-                    )}
-                    {locationSharing.lastConfirmedAtMs != null && (
-                      <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 sm:inline-flex">
-                        Last update:{" "}
-                        {formatAgo(
-                          Math.max(
-                            0,
-                            Math.round((nowMs - locationSharing.lastConfirmedAtMs) / 1000)
-                          )
-                        )}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-600">
-                    {locationSharing.message ||
-                      (hasActiveFieldJob
-                        ? "Location is shared with your assigned customer and dispatch until job completion."
-                        : isAvailable
-                        ? "Your live location is shared with dispatch while On Duty."
-                        : "Switch On Duty or accept an assigned job to share your live location.")}
-                  </p>
-                </div>
-              </div>
-              <div className="flex w-full items-center gap-2 sm:w-auto">
-                {shouldShareGps && locationSharing.phase !== "active" && (
-                  <button
-                    type="button"
-                    disabled={locationSharing.retrying}
-                    onClick={locationSharing.retry}
-                    className="relative z-10 inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0B1F3A] px-3.5 text-xs font-bold text-white transition hover:bg-[#132f57] disabled:cursor-wait disabled:opacity-70 sm:flex-none"
-                  >
-                    {locationSharing.retrying ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <MapPin className="h-3.5 w-3.5" />
-                    )}
-                    {locationSharing.retrying ? "Checking GPS..." : "Retry GPS"}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleToggleAvailability}
-                  disabled={busyAction === "availability"}
-                  className={`inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold transition sm:flex-none ${
-                    isAvailable
-                      ? "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                      : "bg-[#F5B301] text-[#07152B] hover:bg-[#e5a700]"
-                  }`}
-                >
-                  {busyAction === "availability" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {isAvailable ? "Go Off Duty" : "Go On Duty"}
-                </button>
-              </div>
-            </div>
-            <p className="mt-2 hidden border-t border-slate-100 pt-2 text-[10px] leading-relaxed text-slate-400 sm:block">
-              Privacy &amp; Device Notice: GPS coordinates are only collected while this portal is open in the foreground and you are On Duty or assigned an active job, and stop when Off Duty with no active job. Browser tracking pauses if the browser is closed or suspended by your phone.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Assigned Jobs
-              </p>
-              <p className="mt-2 text-2xl font-bold text-[#0B1F3A]">{myJobs.length}</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Completed Jobs
-              </p>
-              <p className="mt-2 text-2xl font-bold text-[#0B1F3A]">
-                {myJobs.filter((j) => j.status === "completed").length}
-              </p>
-            </div>
-            <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Verified Earnings
-              </p>
-              <p className="mt-2 text-[clamp(1.05rem,4.4vw,1.5rem)] font-bold tabular-nums tracking-tight text-[#0B1F3A]">
-                {formatNGN(verifiedEarnings)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Rating
-              </p>
-              <p className="mt-2 text-lg font-bold text-[#0B1F3A]">
-                {currentPlumber.total_jobs > 0 && currentPlumber.rating != null
-                  ? `${currentPlumber.rating.toFixed(1)} / 5`
-                  : "No ratings yet"}
-              </p>
-            </div>
-          </div>
-
-          {!activeOverviewJob ? (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0B1F3A]/5 text-[#0B1F3A]">
-                <MapPin className="h-5 w-5 text-[#F5B301]" />
-              </div>
-              <h3 className="mt-3 text-sm font-bold text-[#0B1F3A] sm:text-base">
-                No Active Job
-              </h3>
-              <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-                {isAvailable
-                  ? "You are On Duty. When dispatch assigns a job to you, live navigation and customer details will appear here."
-                  : "You are currently Off Duty. Switch to On Duty above to receive new job assignments."}
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveTab("jobs")}
-                className="mt-4 inline-flex h-9 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-[#0B1F3A] transition hover:bg-slate-50"
-              >
-                View My Jobs
-              </button>
-            </section>
-          ) : (
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-xl sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+      {isOffline && (
+        <div className="mb-4 rounded-[20px] border border-[#E7DFD0] bg-[#0B1F3A] px-4 py-4 text-white">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[#F5B301]" />
               <div>
-                <h3 className="text-base font-bold text-[#0B1F3A]">
-                  Live Navigation &amp; Job Map
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Keep this page open while travelling so your live GPS stays synced with your customer and dispatch.
+                <p className="font-heading text-sm font-bold tracking-tight">
+                  You&apos;re offline, your job is not.
+                </p>
+                <p className="mt-0.5 text-xs text-white/75">
+                  {activeOverviewJob
+                    ? `Last update: ${activeOverviewJob.ticket_number} · ${getStatusMeta(activeOverviewJob.status).label}`
+                    : "Your assigned jobs will sync as soon as you reconnect."}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {activeFieldJobs.length > 1 && (
-                  <ClassicSelect
-                    value={activeOverviewJob?.id || ""}
-                    onChange={(val) => {
-                      setOverviewMapJobId(val);
-                      setFocusMarkerId(null);
-                      setFocusSeq((n) => n + 1);
-                    }}
-                    options={activeFieldJobs.map((j) => ({
-                      value: j.id,
-                      label: `${j.ticket_number} (${j.customer_name || j.problem_category})`,
-                    }))}
-                    ariaLabel="Select active job to navigate"
-                  />
-                )}
-                {plumberCoords && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFocusMarkerId("plumber-self");
-                      setFocusSeq((n) => n + 1);
-                    }}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
-                  >
-                    <Crosshair className="h-3.5 w-3.5 text-[#F5B301]" />
-                    My Location
-                  </button>
-                )}
-                {activeOverviewJob?.customer_lat != null &&
-                  activeOverviewJob?.customer_lng != null && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFocusMarkerId("customer-job");
-                        setFocusSeq((n) => n + 1);
-                      }}
-                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#0B1F3A] px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#132f57]"
-                    >
-                      <Navigation className="h-3.5 w-3.5 text-[#F5B301]" />
-                      Customer Pin
-                    </button>
-                  )}
-              </div>
             </div>
+            <a
+              href={`tel:${FLOWGUARD_SUPPORT_PHONE}`}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-[#F5B301] px-3.5 text-xs font-bold text-[#0B1F3A] active:scale-[0.98] transition-transform duration-150"
+            >
+              <Phone className="h-3.5 w-3.5" />
+              Call FlowGuard
+            </a>
+          </div>
+        </div>
+      )}
 
-            {activeOverviewJob &&
-              activeOverviewJob.customer_lat != null &&
-              activeOverviewJob.customer_lng != null &&
-              plumberCoords && (() => {
-                if (
-                  overviewRoadRoute?.ok &&
-                  overviewRoadRoute.distanceM != null &&
-                  overviewRoadRoute.durationS != null
-                ) {
-                  const mins = Math.max(1, Math.round(overviewRoadRoute.durationS / 60));
-                  const nextStep = overviewRoadRoute.steps?.[0]?.instruction;
-                  return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900">
-                      <div className="space-y-0.5">
-                        <p className="font-semibold">
-                          {formatDistance(overviewRoadRoute.distanceM / 1000)} by road (~{mins} min drive)
-                        </p>
-                        {nextStep && (
-                          <p className="text-[11px] text-emerald-800">
-                            Next: {nextStep}
-                          </p>
-                        )}
-                      </div>
-                      {locationSharing.accuracyM != null && (
-                        <span className="rounded bg-white/80 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                          {describeAccuracy(locationSharing.accuracyM).label}
-                        </span>
-                      )}
-                    </div>
-                  );
-                }
-                const km = calculateDistanceKm(
-                  plumberCoords.lat,
-                  plumberCoords.lng,
-                  activeOverviewJob.customer_lat,
-                  activeOverviewJob.customer_lng
-                );
-                return (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-                    <span className="font-semibold">
-                      {formatDistance(km)} direct distance to property
-                    </span>
-                    {locationSharing.accuracyM != null && (
-                      <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                        {describeAccuracy(locationSharing.accuracyM).label}
-                      </span>
-                    )}
-                  </div>
-                );
-              })()}
-
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-              <div className="lg:col-span-6">
-                <LiveMap
-                  heightClassName="h-[52vh] min-h-[340px] md:h-auto md:aspect-square"
-                  focusMarkerId={focusMarkerId}
-                  focusSeq={focusSeq}
-                  ownPosition={locationSharing.deviceFix}
-                  destination={
-                    activeOverviewJob?.customer_lat != null && activeOverviewJob?.customer_lng != null
-                      ? {
-                          lat: activeOverviewJob.customer_lat,
-                          lng: activeOverviewJob.customer_lng,
-                        }
-                      : null
-                  }
-                  navigationMode={
-                    activeOverviewJob != null &&
-                    deriveJobTripState(activeOverviewJob.history) === "on_the_way"
-                  }
-                  onNeedReroute={retryOverviewRoute}
-                  accuracyCircle={
-                    !locationSharing.deviceFix && plumberCoords && locationSharing.accuracyM != null
-                      ? {
-                          lat: plumberCoords.lat,
-                          lng: plumberCoords.lng,
-                          radiusM: locationSharing.accuracyM,
-                        }
-                      : null
-                  }
-                  markers={(() => {
-                    const list: LiveMapMarker[] = [];
-                    if (
-                      activeOverviewJob &&
-                      activeOverviewJob.customer_lat != null &&
-                      activeOverviewJob.customer_lng != null
-                    ) {
-                      list.push({
-                        id: "customer-job",
-                        lat: activeOverviewJob.customer_lat,
-                        lng: activeOverviewJob.customer_lng,
-                        label: activeOverviewJob.customer_name || "Customer Property",
-                        subtitle: `${activeOverviewJob.ticket_number} • ${activeOverviewJob.address_in_kano}`,
-                        kind: "customer",
-                      });
-                    }
-                    if (!locationSharing.deviceFix && plumberCoords) {
-                      list.push({
-                        id: "plumber-self",
-                        lat: plumberCoords.lat,
-                        lng: plumberCoords.lng,
-                        label: "You (Live GPS)",
-                        subtitle:
-                          locationSharing.phase === "active"
-                            ? "Live location sharing active"
-                            : "Current device position",
-                        kind:
-                          locationSharing.phase === "active"
-                            ? "plumber_online"
-                            : "plumber_offline",
-                      });
-                    }
-                    return list;
-                  })()}
-                  roadRoutePoints={
-                    overviewRoadRoute?.ok &&
-                    overviewRoadRoute.points &&
-                    overviewRoadRoute.points.length >= 2
-                      ? overviewRoadRoute.points
-                      : undefined
-                  }
-                  straightLine={
-                    !(
-                      overviewRoadRoute?.ok &&
-                      overviewRoadRoute.points &&
-                      overviewRoadRoute.points.length >= 2
-                    ) &&
-                    plumberCoords &&
-                    activeOverviewJob?.customer_lat != null &&
-                    activeOverviewJob?.customer_lng != null
-                      ? [
-                          [plumberCoords.lat, plumberCoords.lng],
-                          [activeOverviewJob.customer_lat, activeOverviewJob.customer_lng],
-                        ]
-                      : undefined
-                  }
+      {activeTab === "home" && (
+        <div className="space-y-6">
+          {/* Edge-to-edge Navy Hero Block with Online/Offline Toggle Top Right */}
+          <section className="-mx-4 -mt-4 rounded-b-[28px] bg-[#0B1F3A] px-5 pb-6 pt-5 text-white sm:-mx-6 sm:-mt-6 sm:px-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2 text-xs text-white/75">
+                <span
+                  className={`inline-flex h-2 w-2 shrink-0 rounded-full ${
+                    activeOverviewJob
+                      ? "bg-[#F5B301] animate-pulse"
+                      : isAvailable
+                      ? "bg-emerald-400"
+                      : "bg-white/40"
+                  }`}
                 />
-              </div>
-
-              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 lg:col-span-6">
-                {activeOverviewJob ? (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                          Active Job
-                        </p>
-                        <p className="font-mono text-sm font-bold text-[#0B1F3A]">
-                          {activeOverviewJob.ticket_number}
-                        </p>
-                      </div>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          getStatusMeta(activeOverviewJob.status).className
-                        }`}
-                      >
-                        {getStatusMeta(activeOverviewJob.status).label}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-xs">
-                      <p className="font-semibold text-[#0B1F3A]">
-                        {activeOverviewJob.problem_category || activeOverviewJob.property_type}
-                      </p>
-                      <p className="text-slate-700">
-                        Customer: <span className="font-medium">{activeOverviewJob.customer_name}</span>
-                      </p>
-                      <p className="text-slate-600">{activeOverviewJob.address_in_kano}</p>
-                      <p className="text-[11px] text-slate-500">
-                        Property Pin:{" "}
-                        {activeOverviewJob.customer_lat != null &&
-                        activeOverviewJob.customer_lng != null
-                          ? "Pinned on map with live route"
-                          : "Address only (customer has not pinned map coordinates yet)"}
-                      </p>
-                    </div>
-
-                    {activeOverviewJob.customer_lat != null &&
-                    activeOverviewJob.customer_lng != null ? (
-                      plumberCoords ? (
-                        overviewRoadRoute?.ok &&
-                        overviewRoadRoute.steps &&
-                        overviewRoadRoute.steps.length > 0 ? (
-                          <div className="rounded-lg border border-slate-200 bg-white p-3">
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
-                                Turn-by-Turn Directions
-                              </p>
-                              <button
-                                type="button"
-                                onClick={retryOverviewRoute}
-                                className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-[#0B1F3A]"
-                              >
-                                <RefreshCw className="h-3 w-3" />
-                                Refresh
-                              </button>
-                            </div>
-                            <ol className="max-h-56 space-y-1.5 overflow-y-auto pr-1 text-xs">
-                              {overviewRoadRoute.steps.map((step, idx) => (
-                                <li
-                                  key={`${idx}-${step.instruction}`}
-                                  className="flex items-start justify-between gap-2 rounded-md border border-slate-100 bg-slate-50/70 px-2.5 py-1.5"
-                                >
-                                  <span className="text-slate-800">
-                                    <span className="mr-1.5 font-bold text-[#0B1F3A]">
-                                      {idx + 1}.
-                                    </span>
-                                    {step.instruction}
-                                  </span>
-                                  {step.distanceM > 0 && (
-                                    <span className="shrink-0 font-mono text-[11px] text-slate-500">
-                                      {step.distanceM < 1000
-                                        ? `${Math.round(step.distanceM)} m`
-                                        : `${(step.distanceM / 1000).toFixed(1)} km`}
-                                    </span>
-                                  )}
-                                </li>
-                              ))}
-                            </ol>
-                          </div>
-                        ) : overviewRouteStatus === "loading" ? (
-                          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-600">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0B1F3A]" />
-                            Calculating road directions to customer...
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2.5 text-xs text-amber-900">
-                            <span>
-                              Road directions unavailable right now. Showing direct line on map.
-                            </span>
-                            <button
-                              type="button"
-                              onClick={retryOverviewRoute}
-                              className="inline-flex items-center gap-1 rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
-                            >
-                              <RefreshCw className="h-3 w-3" />
-                              Retry Route
-                            </button>
-                          </div>
+                <span className="truncate">
+                  {activeOverviewJob
+                    ? `${
+                        activeTripState === "on_the_way"
+                          ? "On the way"
+                          : activeTripState === "arrived"
+                          ? "On site"
+                          : "Next job"
+                      } · ${activeOverviewJob.ticket_number}`
+                    : locationSharing.lastConfirmedAtMs
+                    ? `Synced ${formatAgo(
+                        Math.max(
+                          0,
+                          Math.round((nowMs - locationSharing.lastConfirmedAtMs) / 1000)
                         )
-                      ) : (
-                        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-600">
-                          Waiting for your live GPS fix to calculate road directions.
-                        </div>
-                      )
-                    ) : (
-                      <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-600">
-                        Customer did not drop a map pin for this job — navigate using the street address above.
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => openJobDetail(activeOverviewJob)}
-                        className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-[#0B1F3A] transition hover:bg-slate-100 active:opacity-90"
-                      >
-                        Open Job Details
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTicketForChat(activeOverviewJob.ticket_number);
-                          setActiveChatMessageId(null);
-                          setChatNavKey(`open-${activeOverviewJob.ticket_number}-${Date.now()}`);
-                          setActiveTab("messages");
-                        }}
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0B1F3A] px-3.5 text-xs font-bold text-white transition hover:bg-[#132f57] active:opacity-90"
-                      >
-                        <MessageSquare className="h-3.5 w-3.5 text-[#F5B301]" />
-                        Message
-                      </button>
-                      {activeOverviewJob.customer_phone && (
-                        <a
-                          href={`tel:${activeOverviewJob.customer_phone}`}
-                          className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 active:opacity-90 sm:col-span-1"
-                        >
-                          <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                          Call Customer
-                        </a>
-                      )}
-                    </div>
-                  </>
-                ) : null}
+                      )}`
+                    : isAvailable
+                    ? "Online for dispatch"
+                    : "Offline"}
+                </span>
               </div>
-            </div>
-          </section>
-          )}
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-xl sm:p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#0B1F3A]">Recent Assigned Jobs</h3>
               <button
                 type="button"
-                onClick={() => setActiveTab("jobs")}
-                className="text-sm font-semibold text-[#0B1F3A] hover:underline"
+                onClick={handleToggleAvailability}
+                disabled={busyAction === "availability"}
+                aria-pressed={isAvailable}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full px-3.5 text-xs font-semibold transition-colors duration-150 ${
+                  isAvailable
+                    ? "bg-white/12 text-white hover:bg-white/18"
+                    : "bg-white/8 text-white/70 hover:bg-white/14"
+                }`}
               >
-                View all
+                {busyAction === "availability" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5B301]" />
+                ) : (
+                  <span
+                    className={`inline-flex h-2.5 w-2.5 rounded-full ${
+                      isAvailable ? "bg-emerald-400" : "bg-white/35"
+                    }`}
+                  />
+                )}
+                <span>{isAvailable ? "Online" : "Offline"}</span>
               </button>
             </div>
-            {myJobs.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">
-                No jobs assigned to you yet.
+
+            {activeOverviewJob ? (
+              <div className="mt-5">
+                {activeEtaMins != null ? (
+                  <>
+                    <p className="font-heading text-5xl font-bold leading-none tracking-[-0.03em] tabular-nums text-white sm:text-6xl">
+                      {activeEtaMins} min
+                    </p>
+                    <p className="mt-2.5 text-base font-medium text-white/95">
+                      {activeOverviewJob.problem_category || activeOverviewJob.property_type}
+                    </p>
+                  </>
+                ) : (
+                  <h2 className="font-heading text-3xl font-bold leading-tight tracking-[-0.03em] text-white sm:text-4xl">
+                    {activeOverviewJob.problem_category || activeOverviewJob.property_type}
+                  </h2>
+                )}
+
+                <p className="mt-1.5 text-sm text-white/75">
+                  {activeOverviewJob.address_in_kano}
+                  {activeDistanceLabel ? ` · ${activeDistanceLabel}` : ""}
+                </p>
+
+                {shouldShareGps && locationSharing.phase !== "active" && (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] bg-white/10 px-3.5 py-2 text-xs text-white/85">
+                    <span>
+                      {locationSharing.message || "GPS needs attention to share your route."}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={locationSharing.retrying}
+                      onClick={locationSharing.retry}
+                      className="shrink-0 font-semibold text-[#F5B301] underline-offset-2 hover:underline"
+                    >
+                      {locationSharing.retrying ? "Checking..." : "Retry GPS"}
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-6 flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => openJobDetail(activeOverviewJob)}
+                    className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-[#F5B301] px-5 text-sm font-bold text-[#0B1F3A] active:scale-[0.98] transition-transform duration-150"
+                  >
+                    <Navigation className="h-4 w-4" />
+                    Navigate
+                  </button>
+                  {activeOverviewJob.customer_phone && (
+                    <a
+                      href={`tel:${activeOverviewJob.customer_phone}`}
+                      aria-label="Call customer"
+                      className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/12 text-white hover:bg-white/20 active:scale-[0.96] transition-transform duration-150"
+                    >
+                      <Phone className="h-5 w-5" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Message customer"
+                    onClick={() => {
+                      setActiveTicketForChat(activeOverviewJob.ticket_number);
+                      setActiveChatMessageId(null);
+                      setChatNavKey(`open-${activeOverviewJob.ticket_number}-${Date.now()}`);
+                      setActiveTab("messages");
+                    }}
+                    className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/12 text-white hover:bg-white/20 active:scale-[0.96] transition-transform duration-150"
+                  >
+                    <MessageSquare className="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5">
+                <h2 className="font-heading text-3xl font-bold leading-tight tracking-[-0.03em] text-white">
+                  {isAvailable
+                    ? isMorning
+                      ? "Barka da safiya"
+                      : "Ready for dispatch"
+                    : "You're off duty"}
+                </h2>
+                <p className="mt-1.5 text-sm text-white/75">
+                  {isAvailable
+                    ? "No active job yet. New assignments in Kano will appear here."
+                    : "Switch online to receive nearby plumbing jobs."}
+                </p>
+                <div className="mt-5">
+                  {isAvailable ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("jobs")}
+                      className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[14px] bg-[#F5B301] px-5 text-sm font-bold text-[#0B1F3A] active:scale-[0.98] transition-transform duration-150 sm:w-auto"
+                    >
+                      View jobs
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busyAction === "availability"}
+                      onClick={handleToggleAvailability}
+                      className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[14px] bg-[#F5B301] px-5 text-sm font-bold text-[#0B1F3A] active:scale-[0.98] transition-transform duration-150 sm:w-auto"
+                    >
+                      Go online
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Two quiet stats below hero (no boxed card grid) */}
+          <div className="grid grid-cols-2 divide-x divide-[#E7DFD0] border-b border-[#E7DFD0] pb-5">
+            <div className="pr-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
+                {earnedToday > 0 ? "Earned today" : "Verified payouts"}
+              </p>
+              <p className="mt-1 font-heading text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#0B1F3A]">
+                {formatNGN(earnedToday > 0 ? earnedToday : verifiedEarnings)}
+              </p>
+            </div>
+            <div className="pl-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
+                Jobs done
+              </p>
+              <p className="mt-1 font-heading text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#0B1F3A]">
+                {completedJobsCount}
+                <span className="text-base font-medium text-[#6B6557]">
+                  {" "}
+                  of {myJobs.length}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* Flat "Later" list */}
+          <section>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="font-heading text-base font-bold tracking-[-0.02em] text-[#0B1F3A]">
+                Later
+              </h3>
+              {myJobs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("jobs")}
+                  className="min-h-[44px] px-1 text-sm font-medium text-[#6B6557] hover:text-[#0B1F3A]"
+                >
+                  All jobs
+                </button>
+              )}
+            </div>
+
+            {laterJobs.length === 0 ? (
+              <p className="border-t border-[#E7DFD0] py-6 text-sm text-[#6B6557]">
+                {activeOverviewJob
+                  ? "No other jobs queued right now."
+                  : "No jobs assigned yet."}
               </p>
             ) : (
-              <div className="space-y-3">
-                {myJobs.slice(0, 5).map((job) => {
+              <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
+                {laterJobs.slice(0, 6).map((job) => {
                   const badge = getStatusMeta(job.status);
                   const hasSignal = hasJobSignal(job);
                   return (
@@ -1353,32 +1111,25 @@ export default function PlumberPortalClient({
                       key={job.id}
                       type="button"
                       onClick={() => openJobDetail(job)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition hover:border-[#F5B301] ${
-                        hasSignal
-                          ? "border-[#F5B301]/70 bg-amber-50/30"
-                          : "border-slate-200 bg-white"
-                      }`}
+                      className="flex min-h-[64px] w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           {hasSignal && (
                             <span
-                              className="inline-block h-2 w-2 rounded-full bg-[#F5B301]"
-                              title="Unviewed job or status update"
+                              className="inline-block h-2 w-2 shrink-0 rounded-full bg-[#F5B301]"
+                              title="Updated job"
                             />
                           )}
-                          <p className="font-mono text-xs font-bold text-[#0B1F3A]">
-                            {job.ticket_number}
+                          <p className="truncate text-sm font-semibold text-[#14213D]">
+                            {job.problem_category || job.property_type}
                           </p>
                         </div>
-                        <p className="text-sm font-semibold text-slate-800">
-                          {job.problem_category || job.property_type}
+                        <p className="mt-0.5 truncate text-xs text-[#6B6557]">
+                          {job.address_in_kano} · {job.ticket_number}
                         </p>
-                        <p className="text-xs text-slate-500">{job.address_in_kano}</p>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
-                      >
+                      <span className="shrink-0 text-xs font-semibold text-[#6B6557]">
                         {badge.label}
                       </span>
                     </button>
@@ -1391,7 +1142,7 @@ export default function PlumberPortalClient({
       )}
 
       {activeTab === "jobs" && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {(
               [
@@ -1406,7 +1157,7 @@ export default function PlumberPortalClient({
                 },
                 {
                   id: "completed",
-                  label: `Completed (${
+                  label: `Done (${
                     filteredJobs.filter((j) =>
                       ["work_completed", "completed"].includes(j.status)
                     ).length
@@ -1418,10 +1169,10 @@ export default function PlumberPortalClient({
                 key={chip.id}
                 type="button"
                 onClick={() => setJobFilter(chip.id)}
-                className={`h-9 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
+                className={`min-h-[44px] shrink-0 rounded-full px-4 text-xs font-semibold transition-colors ${
                   jobFilter === chip.id
-                    ? "bg-[#0B1F3A] text-white shadow-xs"
-                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    ? "bg-[#0B1F3A] text-white"
+                    : "border border-[#E7DFD0] bg-transparent text-[#6B6557] hover:text-[#0B1F3A]"
                 }`}
               >
                 {chip.label}
@@ -1439,58 +1190,54 @@ export default function PlumberPortalClient({
               return true;
             });
             return visibleJobs.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-                <Wrench className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                <p className="text-base font-semibold text-slate-700">
+              <div className="border-t border-[#E7DFD0] py-12 text-center">
+                <Wrench className="mx-auto mb-3 h-8 w-8 text-[#6B6557]/40" />
+                <p className="font-heading text-base font-bold text-[#0B1F3A]">
                   {jobFilter === "all" ? "No assigned jobs yet" : `No ${jobFilter} jobs`}
+                </p>
+                <p className="mt-1 text-xs text-[#6B6557]">
+                  Jobs assigned to you in Kano will appear here.
                 </p>
               </div>
             ) : (
-              visibleJobs.map((job) => {
-                const badge = getStatusMeta(job.status);
-                const hasSignal = hasJobSignal(job);
-                return (
-                  <button
-                    key={job.id}
-                    type="button"
-                    onClick={() => openJobDetail(job)}
-                    className={`w-full rounded-xl border p-4 text-left shadow-sm transition hover:border-[#F5B301] ${
-                      hasSignal
-                        ? "border-[#F5B301]/70 bg-amber-50/30"
-                        : "border-slate-200 bg-white"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
+              <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
+                {visibleJobs.map((job) => {
+                  const badge = getStatusMeta(job.status);
+                  const hasSignal = hasJobSignal(job);
+                  return (
+                    <button
+                      key={job.id}
+                      type="button"
+                      onClick={() => openJobDetail(job)}
+                      className="flex min-h-[72px] w-full items-center justify-between gap-3 py-4 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
+                    >
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           {hasSignal && (
                             <span
-                              className="inline-block h-2 w-2 rounded-full bg-[#F5B301]"
-                              title="Unviewed job or status update"
+                              className="inline-block h-2 w-2 shrink-0 rounded-full bg-[#F5B301]"
+                              title="Updated job"
                             />
                           )}
-                          <span className="font-mono text-xs font-bold text-[#0B1F3A]">
-                            {job.ticket_number}
-                          </span>
+                          <p className="truncate text-sm font-semibold text-[#14213D]">
+                            {job.problem_category || job.property_type}
+                          </p>
                         </div>
-                        <p className="mt-0.5 text-sm font-bold text-[#0B1F3A]">
-                          {job.problem_category || job.property_type}
+                        <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-[#6B6557]">
+                          <MapPin className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{job.address_in_kano}</span>
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11px] text-[#6B6557]">
+                          {job.ticket_number} · {formatDateTime(job.created_at)}
                         </p>
                       </div>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
-                      >
+                      <span className="shrink-0 text-xs font-semibold text-[#0B1F3A]">
                         {badge.label}
                       </span>
-                    </div>
-                    <p className="mt-1.5 flex items-center gap-1 text-sm text-slate-600">
-                      <MapPin className="h-3.5 w-3.5 shrink-0" />
-                      {job.address_in_kano}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">{formatDateTime(job.created_at)}</p>
-                  </button>
-                );
-              })
+                    </button>
+                  );
+                })}
+              </div>
             );
           })()}
         </div>
@@ -1533,83 +1280,75 @@ export default function PlumberPortalClient({
         />
       )}
 
-      {activeTab === "earnings" && (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Verified Net Payouts
-            </p>
-            <p className="mt-1 text-3xl font-bold text-[#0B1F3A]">
-              {formatNGN(verifiedEarnings)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Commission applies to labour only; materials are separate.
-            </p>
-          </div>
-
-          {myPayments.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-              No payment records yet.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {myPayments.map((p) => {
-                const badge = getStatusMeta(p.verification_status);
-                return (
-                  <div
-                    key={p.id}
-                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-[#0B1F3A]">
-                        {p.ticket_number}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
-                      >
-                        {badge.label}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-base font-bold text-[#0B1F3A]">
-                      Payout: {formatNGN(p.plumber_payable)}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      Labour {formatNGN(p.labour_portion)} • Materials{" "}
-                      {formatNGN(p.materials_portion)} • Commission{" "}
-                      {formatNGN(p.company_commission)}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      {formatDateTime(p.payment_date || p.created_at)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
       {activeTab === "profile" && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-[#E7DFD0] pb-4">
             <div>
-              <h3 className="text-base font-bold text-[#0B1F3A]">Dispatch Availability</h3>
-              <p className="text-xs text-slate-500">
-                Toggle whether Operations Dispatch can assign new emergency or scheduled jobs to you.
+              <h3 className="font-heading text-base font-bold text-[#0B1F3A]">
+                Dispatch availability
+              </h3>
+              <p className="text-xs text-[#6B6557]">
+                {isAvailable ? "Receiving new jobs in Kano" : "Paused from new assignments"}
               </p>
             </div>
             <button
               type="button"
               onClick={handleToggleAvailability}
-              className={`rounded-xl px-4 py-2 text-sm font-bold ${
+              disabled={busyAction === "availability"}
+              className={`min-h-[44px] rounded-[14px] px-4 text-sm font-bold transition-colors ${
                 isAvailable
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-slate-200 text-slate-700"
+                  ? "bg-[#0B1F3A] text-white"
+                  : "bg-[#F5B301] text-[#0B1F3A]"
               }`}
             >
-              {isAvailable ? "Available for Jobs" : "Unavailable"}
+              {isAvailable ? "Online" : "Go online"}
             </button>
           </div>
+
+          <section>
+            <div className="flex items-baseline justify-between gap-2 pb-2">
+              <h3 className="font-heading text-base font-bold text-[#0B1F3A]">
+                Verified payouts
+              </h3>
+              <span className="font-heading text-xl font-bold tabular-nums text-[#0B1F3A]">
+                {formatNGN(verifiedEarnings)}
+              </span>
+            </div>
+            <p className="pb-3 text-xs text-[#6B6557]">
+              Commission applies to labour only; materials are separate.
+            </p>
+            {myPayments.length === 0 ? (
+              <p className="border-t border-[#E7DFD0] py-5 text-sm text-[#6B6557]">
+                No payouts recorded yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
+                {myPayments.map((p) => {
+                  const badge = getStatusMeta(p.verification_status);
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-3 py-3.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-semibold text-[#0B1F3A]">
+                          {p.ticket_number} · {badge.label}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#6B6557]">
+                          Labour {formatNGN(p.labour_portion)} · Materials{" "}
+                          {formatNGN(p.materials_portion)}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-heading text-sm font-bold tabular-nums text-[#0B1F3A]">
+                        {formatNGN(p.plumber_payable)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
           <ProfileManager
             role="plumber"
             initialData={{
