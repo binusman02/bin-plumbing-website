@@ -39,19 +39,19 @@ interface AdminLayoutShellProps {
 }
 
 const PAGE_TITLES: Array<{ prefix: string; title: string }> = [
-  { prefix: "/admin/requests", title: "Service Requests" },
-  { prefix: "/admin/plumbers", title: "Plumber Management" },
-  { prefix: "/admin/financials", title: "Financials & Commission" },
-  { prefix: "/admin/customers", title: "Customers Directory" },
-  { prefix: "/admin/enquiries", title: "Direct Enquiries" },
-  { prefix: "/admin/communications", title: "Communications Audit" },
-  { prefix: "/admin/guides", title: "Blog & Guides CMS" },
-  { prefix: "/admin/gallery", title: "Gallery CMS" },
-  { prefix: "/admin/complaints", title: "Complaints & Feedback" },
-  { prefix: "/admin/audit-log", title: "Audit Log" },
-  { prefix: "/admin/notifications", title: "Notifications" },
+  { prefix: "/admin/requests", title: "Requests" },
+  { prefix: "/admin/plumbers", title: "Plumbers" },
+  { prefix: "/admin/financials", title: "Financials" },
+  { prefix: "/admin/customers", title: "Customers" },
+  { prefix: "/admin/enquiries", title: "Enquiries" },
+  { prefix: "/admin/communications", title: "Messages" },
+  { prefix: "/admin/guides", title: "Guides" },
+  { prefix: "/admin/gallery", title: "Gallery" },
+  { prefix: "/admin/complaints", title: "Complaints" },
+  { prefix: "/admin/audit-log", title: "Audit log" },
+  { prefix: "/admin/notifications", title: "Alerts" },
   { prefix: "/admin/settings", title: "Settings" },
-  { prefix: "/admin/workforce", title: "AI Workforce" },
+  { prefix: "/admin/workforce", title: "Workforce" },
   { prefix: "/admin", title: "Overview" },
 ];
 

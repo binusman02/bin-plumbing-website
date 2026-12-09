@@ -11,6 +11,7 @@ import {
   MessageSquareWarning,
   Phone,
   Plus,
+  Receipt,
   Star,
   User,
   WifiOff,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { pushUrlIfChanged } from "@/lib/history";
 import { WhatsAppChatWorkspace } from "@/components/chat/WhatsAppChatWorkspace";
+import { PaymentHistoryDrawer } from "@/components/portal/PaymentHistoryDrawer";
 import { ProfileManager } from "@/components/portal/ProfileManager";
 import {
   customerQuotationDecisionAction,
@@ -240,6 +242,7 @@ export default function CustomerPortalClient({
 
   // New Request Modal
   const [showNewRequestModal, setShowNewRequestModal] = useState(false);
+  const [showPaymentsDrawer, setShowPaymentsDrawer] = useState(false);
   const [newCategory, setNewCategory] = useState("Pipework & Leaks");
   const [newPropertyType] = useState("Residential Home");
   const [newAddress, setNewAddress] = useState("");
@@ -923,9 +926,10 @@ export default function CustomerPortalClient({
       )}
 
       {activeTab === "home" && (
-        <div className="mx-auto max-w-2xl space-y-6">
-          {/* Navy hero block — edge-to-edge on phone with rounded bottom corners */}
-          <section className="-mx-3.5 -mt-3.5 rounded-b-[28px] bg-[#0B1F3A] px-5 pb-6 pt-5 text-white sm:-mx-5 md:mx-0 md:mt-0 md:rounded-[28px] md:p-7">
+        <div className="space-y-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
+          <div className="space-y-6 lg:col-span-7">
+          {/* Navy hero block — edge-to-edge on phone, rounded on tablet/desktop */}
+          <section className="-mx-3.5 -mt-3.5 rounded-b-[28px] bg-[#0B1F3A] px-5 pb-6 pt-5 text-white sm:-mx-5 md:mx-0 md:mt-0 md:rounded-[24px] md:p-7">
             {activeHeroJob ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 text-xs text-[#C9D3E0]">
@@ -1054,7 +1058,9 @@ export default function CustomerPortalClient({
             </section>
           )}
 
-          {/* Earlier flat list */}
+          {/* Earlier flat list & Book another row (right column on desktop) */}
+          </div>
+          <div className="space-y-6 lg:col-span-5">
           {earlierJobs.length > 0 && (
             <section>
               <div className="mb-2 flex items-center justify-between">
@@ -1119,6 +1125,7 @@ export default function CustomerPortalClient({
               <span>Need help? Ask Zainab</span>
               <ChevronRight className="h-4 w-4 text-[#6B6557]" />
             </button>
+          </div>
           </div>
         </div>
       )}
@@ -1241,6 +1248,42 @@ export default function CustomerPortalClient({
 
       {activeTab === "profile" && (
         <div className="mx-auto max-w-2xl space-y-6">
+          <div className="border-y border-[#E7DFD0]">
+            <button
+              type="button"
+              onClick={() => setShowPaymentsDrawer(true)}
+              className="flex min-h-[68px] w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A]/8 text-[#0B1F3A]">
+                  <Receipt className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-[#14213D]">
+                    Payments &amp; receipts
+                  </p>
+                  <p className="text-xs text-[#6B6557]">
+                    {myPayments.length} record{myPayments.length === 1 ? "" : "s"} · Tap to view &amp; print
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span className="font-heading text-base font-bold tabular-nums text-[#0B1F3A]">
+                  {formatNGN(
+                    myPayments
+                      .filter(
+                        (p) =>
+                          p.verification_status === "verified" ||
+                          (p.verification_status as string) === "confirmed"
+                      )
+                      .reduce((sum, p) => sum + Number(p.total_payment || 0), 0)
+                  )}
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#6B6557]" />
+              </div>
+            </button>
+          </div>
+
           <ProfileManager
             role="customer"
             initialData={{
@@ -1313,6 +1356,21 @@ export default function CustomerPortalClient({
           </form>
         </div>
       )}
+
+      <PaymentHistoryDrawer
+        open={showPaymentsDrawer}
+        onClose={() => setShowPaymentsDrawer(false)}
+        role="customer"
+        actorName={currentCustomer.full_name}
+        payments={myPayments}
+        totalAmount={myPayments
+          .filter(
+            (p) =>
+              p.verification_status === "verified" ||
+              (p.verification_status as string) === "confirmed"
+          )
+          .reduce((sum, p) => sum + Number(p.total_payment || 0), 0)}
+      />
 
       <CustomerRequestDrawer
         selectedRequest={selectedRequest}

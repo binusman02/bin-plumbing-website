@@ -3,18 +3,21 @@
 import { startTransition as startBackgroundTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ChevronRight,
   LayoutDashboard,
   Loader2,
   MapPin,
   MessageSquare,
   Navigation,
   Phone,
+  Receipt,
   User,
   WifiOff,
   Wrench,
 } from "lucide-react";
 import { WhatsAppChatWorkspace } from "@/components/chat/WhatsAppChatWorkspace";
 import { pushUrlIfChanged } from "@/lib/history";
+import { PaymentHistoryDrawer } from "@/components/portal/PaymentHistoryDrawer";
 import { ProfileManager } from "@/components/portal/ProfileManager";
 import {
   markPlumberArrivedAction,
@@ -104,6 +107,7 @@ export default function PlumberPortalClient({
   }, []);
 
   const [isOffline, setIsOffline] = useState(false);
+  const [showPaymentsDrawer, setShowPaymentsDrawer] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -885,9 +889,10 @@ export default function PlumberPortalClient({
       )}
 
       {activeTab === "home" && (
-        <div className="space-y-6">
-          {/* Edge-to-edge Navy Hero Block with Online/Offline Toggle Top Right */}
-          <section className="-mx-4 -mt-4 rounded-b-[28px] bg-[#0B1F3A] px-5 pb-6 pt-5 text-white sm:-mx-6 sm:-mt-6 sm:px-6">
+        <div className="space-y-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
+          <div className="space-y-6 lg:col-span-7">
+          {/* Edge-to-edge Navy Hero Block on mobile, rounded card on tablet/desktop */}
+          <section className="-mx-4 -mt-4 rounded-b-[28px] bg-[#0B1F3A] px-5 pb-6 pt-5 text-white md:mx-0 md:mt-0 md:rounded-[24px] md:p-6">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2 text-xs text-white/75">
                 <span
@@ -1055,7 +1060,7 @@ export default function PlumberPortalClient({
           </section>
 
           {/* Two quiet stats below hero (no boxed card grid) */}
-          <div className="grid grid-cols-2 divide-x divide-[#E7DFD0] border-b border-[#E7DFD0] pb-5">
+          <div className="grid grid-cols-2 divide-x divide-[#E7DFD0] border-b border-[#E7DFD0] pb-5 lg:border-b-0 lg:pb-0">
             <div className="pr-4">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
                 {earnedToday > 0 ? "Earned today" : "Verified payouts"}
@@ -1077,9 +1082,10 @@ export default function PlumberPortalClient({
               </p>
             </div>
           </div>
+          </div>
 
-          {/* Flat "Later" list */}
-          <section>
+          {/* Flat "Later" list (right column on desktop) */}
+          <section className="lg:col-span-5">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="font-heading text-base font-bold tracking-[-0.02em] text-[#0B1F3A]">
                 Later
@@ -1281,73 +1287,55 @@ export default function PlumberPortalClient({
       )}
 
       {activeTab === "profile" && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between gap-3 border-b border-[#E7DFD0] pb-4">
-            <div>
-              <h3 className="font-heading text-base font-bold text-[#0B1F3A]">
-                Dispatch availability
-              </h3>
-              <p className="text-xs text-[#6B6557]">
-                {isAvailable ? "Receiving new jobs in Kano" : "Paused from new assignments"}
-              </p>
+        <div className="mx-auto max-w-2xl space-y-6">
+          <div className="divide-y divide-[#E7DFD0] border-y border-[#E7DFD0]">
+            <div className="flex min-h-[68px] items-center justify-between gap-3 py-3.5">
+              <div>
+                <p className="text-sm font-semibold text-[#14213D]">Availability</p>
+                <p className="text-xs text-[#6B6557]">
+                  {isAvailable ? "Receiving jobs in Kano" : "Paused"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleAvailability}
+                disabled={busyAction === "availability"}
+                className={`min-h-[44px] rounded-[14px] px-4 text-sm font-bold transition-colors ${
+                  isAvailable
+                    ? "bg-[#0B1F3A] text-white"
+                    : "bg-[#F5B301] text-[#0B1F3A]"
+                }`}
+              >
+                {isAvailable ? "Online" : "Go online"}
+              </button>
             </div>
+
             <button
               type="button"
-              onClick={handleToggleAvailability}
-              disabled={busyAction === "availability"}
-              className={`min-h-[44px] rounded-[14px] px-4 text-sm font-bold transition-colors ${
-                isAvailable
-                  ? "bg-[#0B1F3A] text-white"
-                  : "bg-[#F5B301] text-[#0B1F3A]"
-              }`}
+              onClick={() => setShowPaymentsDrawer(true)}
+              className="flex min-h-[68px] w-full items-center justify-between gap-3 py-3.5 text-left transition-colors hover:bg-[#0B1F3A]/[0.02]"
             >
-              {isAvailable ? "Online" : "Go online"}
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A]/8 text-[#0B1F3A]">
+                  <Receipt className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-[#14213D]">
+                    Payouts &amp; receipts
+                  </p>
+                  <p className="text-xs text-[#6B6557]">
+                    {myPayments.length} record{myPayments.length === 1 ? "" : "s"} · Tap to view &amp; print
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span className="font-heading text-base font-bold tabular-nums text-[#0B1F3A]">
+                  {formatNGN(verifiedEarnings)}
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#6B6557]" />
+              </div>
             </button>
           </div>
-
-          <section>
-            <div className="flex items-baseline justify-between gap-2 pb-2">
-              <h3 className="font-heading text-base font-bold text-[#0B1F3A]">
-                Verified payouts
-              </h3>
-              <span className="font-heading text-xl font-bold tabular-nums text-[#0B1F3A]">
-                {formatNGN(verifiedEarnings)}
-              </span>
-            </div>
-            <p className="pb-3 text-xs text-[#6B6557]">
-              Commission applies to labour only; materials are separate.
-            </p>
-            {myPayments.length === 0 ? (
-              <p className="border-t border-[#E7DFD0] py-5 text-sm text-[#6B6557]">
-                No payouts recorded yet.
-              </p>
-            ) : (
-              <div className="divide-y divide-[#E7DFD0] border-t border-[#E7DFD0]">
-                {myPayments.map((p) => {
-                  const badge = getStatusMeta(p.verification_status);
-                  return (
-                    <div
-                      key={p.id}
-                      className="flex items-center justify-between gap-3 py-3.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-mono text-xs font-semibold text-[#0B1F3A]">
-                          {p.ticket_number} · {badge.label}
-                        </p>
-                        <p className="mt-0.5 text-xs text-[#6B6557]">
-                          Labour {formatNGN(p.labour_portion)} · Materials{" "}
-                          {formatNGN(p.materials_portion)}
-                        </p>
-                      </div>
-                      <span className="shrink-0 font-heading text-sm font-bold tabular-nums text-[#0B1F3A]">
-                        {formatNGN(p.plumber_payable)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
 
           <ProfileManager
             role="plumber"
@@ -1369,6 +1357,15 @@ export default function PlumberPortalClient({
           />
         </div>
       )}
+
+      <PaymentHistoryDrawer
+        open={showPaymentsDrawer}
+        onClose={() => setShowPaymentsDrawer(false)}
+        role="plumber"
+        actorName={currentPlumber.full_name}
+        payments={myPayments}
+        totalAmount={verifiedEarnings}
+      />
 
       <PlumberJobDrawer
         selectedJob={selectedJob}

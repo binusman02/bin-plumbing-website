@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, CreditCard, Eye, ExternalLink, Loader2, Pencil, Plus, Save, Search, ShieldCheck, X, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CreditCard, ExternalLink, Loader2, Pencil, Plus, Save, Search, ShieldCheck, X, XCircle } from "lucide-react";
 import {
   recordPaymentReconciliationAction,
   updatePaymentRecordAction,
@@ -204,51 +204,68 @@ export default function FinancialsManagerClient({
   };
 
   return (
-    <div className="space-y-3 pb-20 lg:pb-4">
-      {/* Compact KPI Strip */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 border-t-[3px] border-t-[#0B1F3A] bg-white px-4 py-3 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Verified Revenue
-          </p>
-          <p className="mt-1 text-lg font-bold text-[#0B1F3A] sm:text-xl">
-            {formatNGN(stats.revenueCollected)}
-          </p>
+    <div className="space-y-6 pb-20 lg:pb-6">
+      {/* Single Navy Hero Block: edge-to-edge on mobile, rounded on tablet/desktop */}
+      <section className="-mx-4 -mt-4 rounded-b-[28px] bg-[#0B1F3A] px-5 pb-6 pt-5 text-white md:mx-0 md:mt-0 md:rounded-[24px] md:p-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/70">
+              Verified revenue
+            </p>
+            <p className="mt-1.5 font-heading text-4xl font-bold leading-none tracking-[-0.03em] tabular-nums text-white sm:text-5xl">
+              {formatNGN(stats.revenueCollected)}
+            </p>
+            <p className="mt-2 text-xs text-white/75">
+              {commissionRate}% on labour · {stats.pendingCount} pending
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowModal(true)}
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-[14px] bg-[#F5B301] px-5 text-sm font-bold text-[#0B1F3A] active:scale-[0.98] transition-transform duration-150"
+          >
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+            <span>Record payment</span>
+          </button>
         </div>
-        <div className="rounded-xl border border-slate-200 border-t-[3px] border-t-[#F5B301] bg-white px-4 py-3 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Company Commission ({commissionRate}%)
+      </section>
+
+      {/* Quiet flat stats strip (no boxed equal-sized cards) */}
+      <div className="grid grid-cols-3 divide-x divide-[#E7DFD0] border-b border-[#E7DFD0] pb-5">
+        <div className="pr-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
+            Commission
           </p>
-          <p className="mt-1 text-lg font-bold text-[#0B1F3A] sm:text-xl">
+          <p className="mt-1 truncate font-heading text-lg font-bold tracking-[-0.02em] tabular-nums text-[#0B1F3A] sm:text-2xl">
             {formatNGN(stats.companyCommission)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 border-t-[3px] border-t-[#0B1F3A] bg-white px-4 py-3 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Plumber Payouts
+        <div className="px-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
+            Payouts
           </p>
-          <p className="mt-1 text-lg font-bold text-[#0B1F3A] sm:text-xl">
+          <p className="mt-1 truncate font-heading text-lg font-bold tracking-[-0.02em] tabular-nums text-[#0B1F3A] sm:text-2xl">
             {formatNGN(stats.plumberPayouts)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 border-t-[3px] border-t-[#F5B301] bg-white px-4 py-3 shadow-xs">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Pending Verification
+        <div className="pl-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
+            Pending
           </p>
-          <p className="mt-1 text-lg font-bold text-[#0B1F3A] sm:text-xl">
+          <p className="mt-1 font-heading text-lg font-bold tracking-[-0.02em] tabular-nums text-[#0B1F3A] sm:text-2xl">
             {stats.pendingCount}
           </p>
         </div>
       </div>
 
-      {/* Bigin-Style Single-Line Command Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Filter pills & search (no boxed wrapper) */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
           {[
-            { id: "all", label: "All Payments", count: payments.length },
+            { id: "all", label: "All", count: payments.length },
             {
               id: "pending",
-              label: "Pending Verification",
+              label: "Pending",
               count: payments.filter((p) => (p.verification_status || "pending") === "pending").length,
             },
             {
@@ -268,18 +285,14 @@ export default function FinancialsManagerClient({
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id as typeof statusFilter)}
-                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
                   active
-                    ? "bg-[#0B1F3A] text-white shadow-2xs"
-                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "bg-[#0B1F3A] text-white"
+                    : "border border-[#E7DFD0] bg-transparent text-[#6B6557] hover:text-[#0B1F3A]"
                 }`}
               >
                 <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                    active ? "bg-[#F5B301] text-[#0B1F3A]" : "bg-slate-100 text-slate-600"
-                  }`}
-                >
+                <span className={active ? "text-[#F5B301]" : "text-[#6B6557]"}>
                   {tab.count}
                 </span>
               </button>
@@ -287,35 +300,24 @@ export default function FinancialsManagerClient({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-52 sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search ticket, customer, ref..."
-              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-8 pr-2.5 text-xs text-slate-900 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0B1F3A] px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#132c52]"
-          >
-            <Plus className="h-3.5 w-3.5 stroke-[2.5] text-[#F5B301]" />
-            <span>Record Payment</span>
-          </button>
+        <div className="relative w-full md:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6557]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search ticket or name..."
+            className="min-h-[44px] w-full rounded-[14px] border border-[#E7DFD0] bg-white pl-9 pr-3 text-base text-[#14213D] focus:border-[#0B1F3A] focus:outline-none md:min-h-[40px] md:text-sm"
+          />
         </div>
       </div>
 
       {feedback && (
         <div
-          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium ${
+          className={`flex items-center gap-2 rounded-[14px] border px-4 py-3 text-xs font-medium ${
             feedback.type === "success"
-              ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border border-red-200 bg-red-50 text-red-700"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
           }`}
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -325,35 +327,31 @@ export default function FinancialsManagerClient({
 
       {/* Payments List */}
       {filteredPayments.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-xs">
-          <CreditCard className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-          <p className="text-base font-semibold text-slate-700">No payments match this view</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Commission policy: {commissionRate}% on labour only — materials excluded.
-          </p>
+        <div className="border-t border-[#E7DFD0] py-12 text-center">
+          <CreditCard className="mx-auto mb-3 h-8 w-8 text-[#6B6557]/40" />
+          <p className="font-heading text-base font-bold text-[#0B1F3A]">No payments found</p>
         </div>
       ) : (
         <>
-          {/* Bigin-Style Single-Line Table */}
-          <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs md:block">
+          {/* Tablet & Desktop flat table */}
+          <div className="hidden border-t border-[#E7DFD0] md:block">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-[13px]">
-                <thead className="sticky top-0 border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold text-slate-500">
+                <thead className="border-b border-[#E7DFD0] text-[11px] font-semibold uppercase tracking-wider text-[#6B6557]">
                   <tr>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Ticket</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Contact Name</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Total Amount</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Labour</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Materials</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Commission ({commissionRate}%)</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Plumber Payout</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Method & Ref</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Status</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5">Date</th>
-                    <th className="whitespace-nowrap px-3.5 py-2.5 text-right">Action</th>
+                    <th className="whitespace-nowrap px-3 py-3">Ticket</th>
+                    <th className="whitespace-nowrap px-3 py-3">Customer</th>
+                    <th className="whitespace-nowrap px-3 py-3">Total</th>
+                    <th className="hidden whitespace-nowrap px-3 py-3 xl:table-cell">Labour</th>
+                    <th className="hidden whitespace-nowrap px-3 py-3 xl:table-cell">Materials</th>
+                    <th className="hidden whitespace-nowrap px-3 py-3 lg:table-cell">Fee</th>
+                    <th className="whitespace-nowrap px-3 py-3">Payout</th>
+                    <th className="whitespace-nowrap px-3 py-3">Status</th>
+                    <th className="hidden whitespace-nowrap px-3 py-3 lg:table-cell">Date</th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E7DFD0]">
                   {filteredPayments.map((pay) => {
                     const vStatus = pay.verification_status || "pending";
                     const badge = getStatusMeta(vStatus);
@@ -361,51 +359,38 @@ export default function FinancialsManagerClient({
                       <tr
                         key={pay.id}
                         onClick={() => openPaymentDetail(pay)}
-                        className="group cursor-pointer transition-colors hover:bg-slate-50/90"
+                        className="group cursor-pointer transition-colors hover:bg-[#0B1F3A]/[0.02]"
                       >
-                        <td className="whitespace-nowrap px-3.5 py-2.5">
-                          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#0B1F3A] group-hover:underline">
-                            <span>{pay.ticket_number}</span>
-                            <Eye className="h-3.5 w-3.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100" />
-                          </div>
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold text-[#0B1F3A]">
+                          {pay.ticket_number}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5">
+                        <td className="whitespace-nowrap px-3 py-3">
                           <div className="inline-flex items-center gap-2">
                             <Avatar name={pay.customer_name || "Customer"} size="xs" />
-                            <span className="font-medium text-slate-800">{pay.customer_name}</span>
+                            <span className="font-medium text-[#14213D]">{pay.customer_name}</span>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 font-bold text-[#0B1F3A]">
+                        <td className="whitespace-nowrap px-3 py-3 font-heading font-bold tabular-nums text-[#0B1F3A]">
                           {formatNGN(pay.total_payment)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-slate-600">
+                        <td className="hidden whitespace-nowrap px-3 py-3 text-xs tabular-nums text-[#6B6557] xl:table-cell">
                           {formatNGN(pay.labour_portion)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-slate-600">
+                        <td className="hidden whitespace-nowrap px-3 py-3 text-xs tabular-nums text-[#6B6557] xl:table-cell">
                           {formatNGN(pay.materials_portion)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 text-xs font-semibold text-[#0B1F3A]">
+                        <td className="hidden whitespace-nowrap px-3 py-3 text-xs font-semibold tabular-nums text-[#14213D] lg:table-cell">
                           {formatNGN(pay.company_commission)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 text-xs font-semibold text-emerald-700">
+                        <td className="whitespace-nowrap px-3 py-3 text-xs font-semibold tabular-nums text-emerald-800">
                           {formatNGN(pay.plumber_payable)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-slate-600">
-                          <span className="capitalize font-medium text-slate-800">
-                            {pay.payment_method.replace(/_/g, " ")}
-                          </span>
-                          {pay.transaction_ref ? (
-                            <span className="ml-1.5 text-slate-400">• {pay.transaction_ref}</span>
-                          ) : null}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
-                          >
+                        <td className="whitespace-nowrap px-3 py-3">
+                          <span className="inline-flex rounded-full bg-[#0B1F3A]/[0.06] px-2.5 py-0.5 text-xs font-medium text-[#14213D]">
                             {badge.label}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 text-xs text-slate-500">
+                        <td className="hidden whitespace-nowrap px-3 py-3 text-xs text-[#6B6557] lg:table-cell">
                           {new Date(pay.payment_date || pay.created_at).toLocaleDateString("en-GB", {
                             day: "2-digit",
                             month: "short",
@@ -413,7 +398,7 @@ export default function FinancialsManagerClient({
                           })}
                         </td>
                         <td
-                          className="whitespace-nowrap px-3.5 py-2.5 text-right"
+                          className="whitespace-nowrap px-3 py-3 text-right"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="inline-flex items-center justify-end gap-1.5">
@@ -423,17 +408,17 @@ export default function FinancialsManagerClient({
                                   type="button"
                                   disabled={isPending}
                                   onClick={() => handleVerify(pay.id, "verified")}
-                                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#0B1F3A] px-2.5 text-[11px] font-semibold text-white hover:bg-[#132c52]"
+                                  className="inline-flex h-8 items-center gap-1 rounded-[10px] bg-[#F5B301] px-2.5 text-xs font-bold text-[#0B1F3A]"
                                 >
-                                  <ShieldCheck className="h-3 w-3 text-[#F5B301]" /> Verify
+                                  <ShieldCheck className="h-3.5 w-3.5" /> Verify
                                 </button>
                                 <button
                                   type="button"
                                   disabled={isPending}
                                   onClick={() => handleVerify(pay.id, "rejected")}
-                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-red-200 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                  className="inline-flex h-8 items-center gap-1 rounded-[10px] border border-red-200 px-2.5 text-xs font-semibold text-red-700"
                                 >
-                                  <XCircle className="h-3 w-3" /> Reject
+                                  <XCircle className="h-3.5 w-3.5" /> Reject
                                 </button>
                               </>
                             )}
@@ -442,9 +427,9 @@ export default function FinancialsManagerClient({
                               onClick={() => openPaymentDetail(pay)}
                               title="Edit payment record"
                               aria-label="Edit payment record"
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-[#0B1F3A] transition-colors hover:border-[#0B1F3A]/40 hover:bg-slate-50"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E7DFD0] bg-white text-[#0B1F3A] hover:bg-[#0B1F3A]/5"
                             >
-                              <Pencil className="h-3.5 w-3.5 text-[#0B1F3A]" />
+                              <Pencil className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </td>
@@ -454,26 +439,10 @@ export default function FinancialsManagerClient({
                 </tbody>
               </table>
             </div>
-
-            {/* Bottom Summary Footer Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/90 px-4 py-2.5 text-xs text-slate-600">
-              <div className="flex flex-wrap items-center gap-4">
-                <span>
-                  Total Records • <strong className="text-slate-900">{filteredPayments.length}</strong>
-                </span>
-                <span>
-                  Commission Policy • <strong className="text-[#0B1F3A]">{commissionRate}% on labour only</strong>
-                </span>
-                <span>
-                  Verified Revenue • <strong className="text-[#0B1F3A]">{formatNGN(stats.revenueCollected)}</strong>
-                </span>
-              </div>
-              <span className="font-semibold text-slate-700">1 to {filteredPayments.length}</span>
-            </div>
           </div>
 
-          {/* Mobile Cards */}
-          <div className="space-y-3 md:hidden">
+          {/* Mobile flat list (< 768px): clean rows, zero over-wording */}
+          <div className="divide-y divide-[#E7DFD0] border-y border-[#E7DFD0] md:hidden">
             {filteredPayments.map((pay) => {
               const vStatus = pay.verification_status || "pending";
               const badge = getStatusMeta(vStatus);
@@ -481,47 +450,45 @@ export default function FinancialsManagerClient({
                 <div
                   key={pay.id}
                   onClick={() => openPaymentDetail(pay)}
-                  className="cursor-pointer rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-[#0B1F3A]/40"
+                  className="cursor-pointer py-3.5 active:bg-[#0B1F3A]/[0.03]"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="font-mono text-xs font-bold text-[#0B1F3A]">
-                        {pay.ticket_number}
-                      </span>
-                      <p className="text-sm font-bold text-[#0B1F3A]">{pay.customer_name}</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#14213D]">
+                        {pay.customer_name || "Customer"}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#6B6557]">
+                        {pay.ticket_number} ·{" "}
+                        {new Date(pay.payment_date || pay.created_at).toLocaleDateString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                        })}
+                      </p>
                     </div>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
-                    >
-                      {badge.label}
-                    </span>
+                    <div className="shrink-0 text-right">
+                      <p className="font-heading text-sm font-bold tabular-nums text-[#0B1F3A]">
+                        {formatNGN(pay.total_payment)}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-medium text-[#6B6557]">
+                        {badge.label}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-2 text-base font-bold text-[#0B1F3A]">
-                    {formatNGN(pay.total_payment)}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600">
-                    Labour {formatNGN(pay.labour_portion)} × {commissionRate}% ={" "}
-                    {formatNGN(pay.company_commission)} • Materials{" "}
-                    {formatNGN(pay.materials_portion)} separate
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {formatDateTime(pay.payment_date || pay.created_at)}
-                  </p>
                   {vStatus === "pending" && (
                     <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         disabled={isPending}
                         onClick={() => handleVerify(pay.id, "verified")}
-                        className="flex-1 rounded-xl bg-[#0B1F3A] py-2.5 text-xs font-bold text-white"
+                        className="min-h-[44px] flex-1 rounded-[12px] bg-[#F5B301] text-xs font-bold text-[#0B1F3A]"
                       >
-                        Verify Payment
+                        Verify
                       </button>
                       <button
                         type="button"
                         disabled={isPending}
                         onClick={() => handleVerify(pay.id, "rejected")}
-                        className="rounded-xl border border-red-200 px-4 py-2.5 text-xs font-bold text-red-700"
+                        className="min-h-[44px] rounded-[12px] border border-red-200 px-4 text-xs font-semibold text-red-700"
                       >
                         Reject
                       </button>

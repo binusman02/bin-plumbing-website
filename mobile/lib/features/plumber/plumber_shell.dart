@@ -290,6 +290,142 @@ class _PlumberShellState extends State<PlumberShell> {
     await SupabaseConfig.client.auth.signOut();
   }
 
+  void _openPayoutsListSheet(NumberFormat naira) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: FlowGuardTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.72,
+        maxChildSize: 0.92,
+        minChildSize: 0.45,
+        builder: (_, scrollCtrl) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "Payouts & receipts",
+                    style: TextStyle(
+                      fontFamily: FlowGuardTheme.displayFont,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: FlowGuardTheme.navy,
+                    ),
+                  ),
+                  Text(
+                    "₦${naira.format(_verifiedEarnings)}",
+                    style: const TextStyle(
+                      fontFamily: FlowGuardTheme.displayFont,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: FlowGuardTheme.navy,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(color: FlowGuardTheme.border, height: 1),
+              Expanded(
+                child: _earningsLedger.isEmpty
+                    ? const Center(
+                        child: Text(
+                          "No payouts recorded yet.",
+                          style: TextStyle(color: FlowGuardTheme.mutedText),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: scrollCtrl,
+                        itemCount: _earningsLedger.length,
+                        separatorBuilder: (_, __) => const Divider(
+                          color: FlowGuardTheme.border,
+                          height: 1,
+                        ),
+                        itemBuilder: (_, idx) {
+                          final row = _earningsLedger[idx];
+                          return InkWell(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _openEarningsReceipt(row, naira);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        row["ticket"] as String,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 14,
+                                          color: FlowGuardTheme.ink,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        (row["approved"] as bool)
+                                            ? "Verified · Print receipt"
+                                            : "Pending · Print receipt",
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: FlowGuardTheme.mutedText,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        "₦${naira.format(row["amount"] as double)}",
+                                        style: const TextStyle(
+                                          fontFamily:
+                                              FlowGuardTheme.displayFont,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                          color: FlowGuardTheme.navy,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Icon(
+                                        Icons.print_outlined,
+                                        size: 18,
+                                        color: FlowGuardTheme.mutedText,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openEarningsReceipt(Map<String, dynamic> row, NumberFormat naira) {
     final ticket = row["ticket"] as String;
     final amount = "₦${naira.format(row["amount"] as double)}";
@@ -887,128 +1023,83 @@ class _PlumberShellState extends State<PlumberShell> {
         senderId: _plumberId ?? "",
       ),
 
-      // 4. ME TAB (Profile + Verified Payouts)
+      // 4. ME TAB (Profile + Payouts button)
       RefreshIndicator(
         onRefresh: _loadPlumberData,
         child: ListView(
           padding: const EdgeInsets.only(bottom: 32),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        "Verified payouts",
-                        style: TextStyle(
-                          fontFamily: FlowGuardTheme.displayFont,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                          color: FlowGuardTheme.navy,
-                        ),
-                      ),
-                      Text(
-                        "₦${naira.format(_verifiedEarnings)}",
-                        style: const TextStyle(
-                          fontFamily: FlowGuardTheme.displayFont,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: FlowGuardTheme.navy,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    "$completedCount jobs done · Commission applies to labour only",
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: FlowGuardTheme.mutedText,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_earningsLedger.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        "No payouts recorded yet.",
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: FlowGuardTheme.mutedText,
-                        ),
-                      ),
-                    )
-                  else
-                    Column(
-                      children: _earningsLedger.take(8).map((row) {
-                        return Column(
-                          children: [
-                            const Divider(
-                              color: FlowGuardTheme.border,
-                              height: 1,
+                  const Divider(color: FlowGuardTheme.border, height: 1),
+                  InkWell(
+                    onTap: () => _openPayoutsListSheet(naira),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: FlowGuardTheme.navy.withValues(alpha: 0.08),
                             ),
-                            InkWell(
-                              onTap: () => _openEarningsReceipt(row, naira),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          row["ticket"] as String,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 14,
-                                            color: FlowGuardTheme.ink,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          (row["approved"] as bool)
-                                              ? "Approved · Tap for receipt"
-                                              : "Pending · Tap for receipt",
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: FlowGuardTheme.mutedText,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    Text(
-                                      "₦${naira.format(row["amount"] as double)}",
-                                      style: const TextStyle(
-                                        fontFamily: FlowGuardTheme.displayFont,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 15,
-                                        color: FlowGuardTheme.navy,
-                                        fontFeatures: [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                            child: const Icon(
+                              Icons.receipt_long_outlined,
+                              size: 20,
+                              color: FlowGuardTheme.navy,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "Payouts & receipts",
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                    color: FlowGuardTheme.ink,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  "${_earningsLedger.length} records · Tap to view & print",
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: FlowGuardTheme.mutedText,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        );
-                      }).toList(),
+                          ),
+                          Text(
+                            "₦${naira.format(_verifiedEarnings)}",
+                            style: const TextStyle(
+                              fontFamily: FlowGuardTheme.displayFont,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              color: FlowGuardTheme.navy,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: FlowGuardTheme.mutedText,
+                          ),
+                        ],
+                      ),
                     ),
+                  ),
+                  const Divider(color: FlowGuardTheme.border, height: 1),
                 ],
               ),
             ),
-            const Divider(color: FlowGuardTheme.border, height: 1),
             SizedBox(
               height: 580,
               child: FlowGuardProfileView(
