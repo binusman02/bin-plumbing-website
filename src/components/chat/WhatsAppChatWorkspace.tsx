@@ -135,6 +135,7 @@ export function WhatsAppChatWorkspace({
   const voiceStreamRef = useRef<MediaStream | null>(null);
   const voiceChunksRef = useRef<BlobPart[]>([]);
   const voiceTimerRef = useRef<number | null>(null);
+  const draftTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [visTick, setVisTick] = useState(0);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -157,6 +158,16 @@ export function WhatsAppChatWorkspace({
   };
   const rtPresenceRef = useRef<ChatPresenceState>({ ...emptyPresence });
   const serverPresenceRef = useRef<ChatPresenceState>({ ...emptyPresence });
+  useEffect(() => {
+    const el = draftTextareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const maxH = 144;
+    const nextH = Math.min(el.scrollHeight, maxH);
+    el.style.height = `${Math.max(44, nextH)}px`;
+    el.style.overflowY = el.scrollHeight > maxH ? "auto" : "hidden";
+  }, [draft]);
+
   const [presence, setPresence] = useState<ChatPresenceState>({ ...emptyPresence });
   const [unseenBelowCount, setUnseenBelowCount] = useState(0);
 
@@ -1865,7 +1876,7 @@ export function WhatsAppChatWorkspace({
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="flex items-end gap-1.5 sm:gap-2">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -1901,6 +1912,7 @@ export function WhatsAppChatWorkspace({
                     <Paperclip className="h-4 w-4" />
                   </button>
                   <textarea
+                    ref={draftTextareaRef}
                     rows={1}
                     value={draft}
                     onChange={(e) => handleDraftChange(e.target.value)}
@@ -1911,7 +1923,7 @@ export function WhatsAppChatWorkspace({
                       }
                     }}
                     placeholder="Message..."
-                    className="max-h-28 min-h-[44px] min-w-0 flex-1 resize-none rounded-full border border-[#E7DFD0] bg-white px-4 py-2.5 text-base text-[#14213D] placeholder:text-[#6B6557]/70 focus:border-[#0B1F3A] focus:outline-none md:text-sm"
+                    className="max-h-36 min-h-[44px] min-w-0 flex-1 resize-none overflow-hidden rounded-[22px] border border-[#E7DFD0] bg-white px-4 py-2.5 text-base leading-snug text-[#14213D] placeholder:text-[#6B6557]/70 focus:border-[#0B1F3A] focus:outline-none md:text-sm"
                   />
                   <button
                     type="button"
