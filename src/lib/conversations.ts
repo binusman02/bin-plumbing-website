@@ -1,6 +1,7 @@
 import type { PortalActor } from "@/lib/portal-auth";
 import { getChatPresenceStatus } from "@/lib/marketplace";
 import { getServiceSupabase } from "@/lib/supabase/admin";
+import { receiptForMessage } from "@/lib/chat-receipts";
 
 export type ConversationType =
   | "customer_plumber"
@@ -35,21 +36,7 @@ export interface OwnedConversationSummary {
   online: boolean;
 }
 
-/**
- * WhatsApp rule: a tick only changes when the person the message was SENT TO has
- * really received (delivered_at) or opened (read_at / read_by) it. Being "online"
- * or someone else opening the chat must never upgrade the tick.
- */
-export function receiptForMessage(
-  m: Record<string, unknown> | null
-): "sent" | "delivered" | "read" | null {
-  if (!m) return null;
-  const recipient = String(m.recipient_role || "");
-  const readBy = Array.isArray(m.read_by) ? (m.read_by as unknown[]).map(String) : [];
-  if (m.read_at != null || (recipient && readBy.includes(recipient))) return "read";
-  if (m.delivered_at != null) return "delivered";
-  return "sent";
-}
+export { receiptForMessage };
 
 let conversationsTableMissingUntil = 0;
 

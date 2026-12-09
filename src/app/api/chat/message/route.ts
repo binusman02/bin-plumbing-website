@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { captureActionError } from "@/lib/ai-workforce/incident-monitor";
 import { triggerWorkforceOnCustomerTicketMessage } from "@/lib/ai-workforce/auto-triggers";
 import {
@@ -13,6 +13,9 @@ import {
   postJobMessage,
 } from "@/lib/marketplace";
 import { getServiceSupabase } from "@/lib/supabase/admin";
+import { checkRateLimit } from "@/lib/security";
+
+const MAX_MESSAGE_CHARS = 4000;
 
 export async function POST(request: Request) {
   try {
@@ -30,6 +33,19 @@ export async function POST(request: Request) {
     const actor = await resolveChatActor(preferredRole);
     if (!actor) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (message.length > MAX_MESSAGE_CHARS) {
+      return NextResponse.json(
+        { error: `Messages can be at most ${MAX_MESSAGE_CHARS} characters.` },
+        { status: 400 }
+      );
+    }
+    const rate = await checkRateLimit("chat_message", 60, 60_000, actor.id);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: `You are sending messages too fast. Try again in ${rate.retryAfterSeconds}s.` },
+        { status: 429 }
+      );
     }
     if (!ticketNumber || (!message && !body?.attachment)) {
       return NextResponse.json(
@@ -126,16 +142,21 @@ export async function POST(request: Request) {
       recipientRole === "admin" ||
       (recipientRole === "plumber" && Boolean(recipientId))
     ) {
-      await dispatchFcmPush({
-        recipientRole,
-        recipientId: recipientId || "admin",
-        title: isInternal
-          ? `Private • ${actor.name} (${ctx.ticketNumber})`
-          : `${actor.name} • ${ctx.ticketNumber}`,
-        body: message || "Sent an attachment",
-        destination: `/messages?ticket=${encodeURIComponent(ctx.ticketNumber)}`,
-        type: "new_message",
-      }).catch(() => {});
+      // Push after the response so the sender sees "sent" immediately.
+      const pushTitle = isInternal
+        ? `Private • ${actor.name} (${ctx.ticketNumber})`
+        : `${actor.name} • ${ctx.ticketNumber}`;
+      const pushDestination = `/messages?ticket=${encodeURIComponent(ctx.ticketNumber)}`;
+      after(async () => {
+        await dispatchFcmPush({
+          recipientRole,
+          recipientId: recipientId || "admin",
+          title: pushTitle,
+          body: message || "Sent an attachment",
+          destination: pushDestination,
+          type: "new_message",
+        }).catch(() => {});
+      });
     }
 
     let aiReply = null;

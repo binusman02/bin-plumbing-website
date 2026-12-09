@@ -42,6 +42,16 @@ import {
 import { broadcastRealtimeEvent, useRealtimeHub } from "@/lib/realtime-hub";
 import { getStatusMeta } from "@/lib/status-styles";
 import type { ChatAttachment, JobMessage, ServiceRequestRecord } from "@/lib/marketplace";
+import { messageChangedForDisplay, receiptForMessage } from "@/lib/chat-receipts";
+
+interface FailedSend {
+  id: string;
+  ticket: string;
+  text: string;
+  file: File | null;
+  isInternal: boolean;
+  replyId: string | null;
+}
 
 interface WhatsAppChatWorkspaceProps {
   actorRole: "admin" | "customer" | "plumber";
@@ -184,6 +194,11 @@ export function WhatsAppChatWorkspace({
   const suppressAutoScrollBottomRef = useRef<boolean>(Boolean(initialMessageId));
   const lastHandledNavKeyRef = useRef<string>("");
   const messagesRef = useRef<JobMessage[]>(messages);
+  const failedSendsRef = useRef<Record<string, FailedSend>>({});
+  const markSendFailed = (id: string, info: FailedSend) => {
+    failedSendsRef.current[id] = info;
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, receipt_status: "failed" } : m)));
+  };
   const requestsRef = useRef<ServiceRequestRecord[]>(requests);
 
   useEffect(() => {
@@ -201,7 +216,7 @@ export function WhatsAppChatWorkspace({
       let changed = initialMessages.length !== prev.length;
       for (const m of initialMessages) {
         const existing = byId.get(m.id);
-        if (!existing || existing.message !== m.message || existing.read_at !== m.read_at || existing.deleted_for_everyone !== m.deleted_for_everyone) {
+        if (!existing || messageChangedForDisplay(existing, m)) {
           changed = true;
         }
         byId.set(m.id, m);
@@ -937,23 +952,41 @@ export function WhatsAppChatWorkspace({
     }, 2000);
   };
 
-  const handleSend = async () => {
-    if (!selectedTicket) return;
-    const text = draft.trim();
-    const attachedFile = pendingFile;
+  const handleSend = () => {
+    void sendMessage();
+  };
+
+  const handleRetrySend = (messageId: string) => {
+    const info = failedSendsRef.current[messageId];
+    if (!info) return;
+    void sendMessage(info);
+  };
+
+  const handleDiscardFailed = (messageId: string) => {
+    delete failedSendsRef.current[messageId];
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+  };
+
+  const sendMessage = async (retry?: FailedSend) => {
+    const retryTicket = retry?.ticket;
+    if (!retryTicket && !selectedTicket) return;
+    const text = retry ? retry.text : draft.trim();
+    const attachedFile = retry ? retry.file : pendingFile;
     if (!text && !attachedFile) return;
 
     setSendError(null);
     suppressAutoScrollBottomRef.current = false;
     setHighlightedMessageId(null);
 
-    const targetTicket = selectedTicket;
-    const isInternal =
-      (actorRole === "admin" || actorRole === "plumber") &&
-      (visibilityMode === "private_plumber" || Boolean(replyTo?.is_internal));
-    const replyId = replyTo?.id || null;
+    const targetTicket = (retryTicket || selectedTicket) as string;
+    const isInternal = retry
+      ? retry.isInternal
+      : (actorRole === "admin" || actorRole === "plumber") &&
+        (visibilityMode === "private_plumber" || Boolean(replyTo?.is_internal));
+    const replyId = retry ? retry.replyId : replyTo?.id || null;
 
-    const optimisticId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticId =
+      retry?.id ?? `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const optimisticMsg: JobMessage = {
       id: optimisticId,
       request_id: activeThread?.req?.id || targetTicket,
@@ -973,16 +1006,22 @@ export function WhatsAppChatWorkspace({
       is_internal: isInternal,
       reply_to_id: replyId,
       read_by: [actorRole],
-      receipt_status: "sent",
+      receipt_status: "sending",
       created_at: new Date().toISOString(),
     };
 
     // Instant zero-delay optimistic render before network call
-    setMessages((prev) => [...prev, optimisticMsg]);
-    setDraft("");
-    draftsRef.current[targetTicket] = "";
-    setPendingFile(null);
-    setReplyTo(null);
+    if (retry) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === optimisticId ? { ...m, receipt_status: "sending" } : m))
+      );
+    } else {
+      setMessages((prev) => [...prev, optimisticMsg]);
+      setDraft("");
+      draftsRef.current[targetTicket] = "";
+      setPendingFile(null);
+      setReplyTo(null);
+    }
     setUnseenBelowCount(0);
     isNearBottomRef.current = true;
     requestAnimationFrame(() => {
@@ -1017,6 +1056,7 @@ export function WhatsAppChatWorkspace({
       } | null;
 
       if (response.ok && res?.success && res.message) {
+        delete failedSendsRef.current[optimisticId];
         const sentMsg = res.message;
         const aiMsg = res.aiReply;
         setMessages((prev) => {
@@ -1033,14 +1073,12 @@ export function WhatsAppChatWorkspace({
         broadcastRealtimeEvent("new_message", { ticketNumber: targetTicket });
         broadcastRealtimeEvent("notification_sync", {});
       } else {
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-        if (!draft) setDraft(text);
+        markSendFailed(optimisticId, { id: optimisticId, ticket: targetTicket, text, file: attachedFile, isInternal, replyId });
         setSendError(res?.error || "Could not send message.");
       }
     } catch (err: any) {
       setUploading(false);
-      setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-      if (!draft) setDraft(text);
+      markSendFailed(optimisticId, { id: optimisticId, ticket: targetTicket, text, file: attachedFile, isInternal, replyId });
       setSendError(err?.message || "Failed to send message.");
     }
   };
@@ -1169,7 +1207,7 @@ export function WhatsAppChatWorkspace({
         is_internal: isInternal,
         reply_to_id: replyId,
         read_by: [actorRole],
-        receipt_status: "sent",
+        receipt_status: "sending",
         created_at: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, optimisticVoice]);
@@ -1572,10 +1610,12 @@ export function WhatsAppChatWorkspace({
                     ? visibleMessages.find((m) => m.id === msg.reply_to_id)
                     : null;
 
-                  const isRead =
-                    Boolean(msg.read_at) ||
-                    (Array.isArray(msg.read_by) && msg.read_by.some((r) => r !== msg.sender_role));
-                  const isDelivered = Boolean(msg.delivered_at);
+                  // The server computes ticks from the addressed person's receipts. When it
+                  // gave none, fall back to the same rule (never "someone opened the chat").
+                  const tick =
+                    msg.receipt_status ??
+                    receiptForMessage(msg as unknown as Record<string, unknown>) ??
+                    "sent";
                   const isHighlighted = highlightedMessageId === msg.id;
 
                   return (
@@ -1727,13 +1767,27 @@ export function WhatsAppChatWorkspace({
                               <span className="mr-1 italic opacity-80">Edited</span>
                             )}
                             <span>{formatTimeShort(msg.created_at)}</span>
+                            {isMine && msg.receipt_status === "failed" && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRetrySend(msg.id)}
+                                  className="ml-1 font-semibold text-red-300 underline underline-offset-2"
+                                >
+                                  Not sent. Retry
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDiscardFailed(msg.id)}
+                                  aria-label="Discard unsent message"
+                                  className="ml-1 opacity-70"
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            )}
                             {isMine && !msg.deleted_for_everyone && (
-                              <MessageReceiptTick
-                                status={msg.receipt_status}
-                                isRead={isRead}
-                                isDelivered={isDelivered}
-                                light
-                              />
+                              <MessageReceiptTick status={tick} light />
                             )}
                           </div>
                         </div>

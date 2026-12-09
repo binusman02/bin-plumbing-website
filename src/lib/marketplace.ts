@@ -247,7 +247,7 @@ export interface JobMessage {
   reply_to_id?: string | null;
   deleted_for_everyone?: boolean;
   deleted_by_ids?: string[];
-  receipt_status?: "sent" | "delivered" | "read";
+  receipt_status?: "sending" | "failed" | "sent" | "delivered" | "read";
   created_at: string;
 }
 

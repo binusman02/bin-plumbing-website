@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Check, CheckCheck, Download, FileText, Mic, Paperclip, X } from "lucide-react";
+import { AlertCircle, Check, CheckCheck, Clock, Download, FileText, Mic, Paperclip, X } from "lucide-react";
 import type { ChatAttachment } from "@/lib/marketplace";
 
 export interface ChatPresenceState {
@@ -20,13 +20,27 @@ export function MessageReceiptTick({
   isDelivered = false,
   light = false,
 }: {
-  status?: "sent" | "delivered" | "read";
+  status?: "sending" | "failed" | "sent" | "delivered" | "read";
   isRead?: boolean;
   isDelivered?: boolean;
   isRecipientOnline?: boolean;
   light?: boolean;
 }) {
   const resolved = status || (isRead ? "read" : isDelivered ? "delivered" : "sent");
+  if (resolved === "sending") {
+    return (
+      <span title="Sending" aria-label="Sending" className="inline-flex items-center">
+        <Clock className={`h-3 w-3 ${light ? "text-slate-300" : "text-slate-400"}`} />
+      </span>
+    );
+  }
+  if (resolved === "failed") {
+    return (
+      <span title="Not sent" aria-label="Not sent" className="inline-flex items-center">
+        <AlertCircle className="h-3.5 w-3.5 text-red-400" />
+      </span>
+    );
+  }
   if (resolved === "read") {
     return (
       <span title="Read" aria-label="Read" className="inline-flex items-center">
