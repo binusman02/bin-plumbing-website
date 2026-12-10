@@ -147,12 +147,16 @@ export async function resolvePortalActor(
             .limit(1);
           const isPlumber = plumberRows?.[0] ?? null;
           if (!isPlumber) {
-            if (userEmail) {
+            // Re-link only a real, older account (it has a password) to this confirmed email.
+            // A guest row (no password) is never adopted here: that needs the emailed code.
+            if (userEmail && user.email_confirmed_at) {
               const { data: byEmailRows } = await adminSupabase
                 .from("customers")
                 .select("*")
-                .ilike("email", userEmail)
+                .ilike("email", userEmail.replace(/[\%_]/g, (c) => "\\" + c))
                 .is("deleted_at", null)
+                .is("auth_user_id", null)
+                .not("password_hash", "is", null)
                 .order("created_at", { ascending: true })
                 .limit(1);
               const byEmail = byEmailRows?.[0] ?? null;
@@ -170,19 +174,26 @@ export async function resolvePortalActor(
                 String(user.user_metadata?.full_name || userEmail.split("@")[0] || "Customer");
               const rawPhone = String(user.user_metadata?.phone || user.phone || "").trim();
               const phone = rawPhone || `g-${user.id.slice(0, 12)}`;
-              const { data: created } = await adminSupabase
-                .from("customers")
-                .insert({
-                  id: newId,
-                  auth_user_id: user.id,
-                  full_name: fullName,
-                  email: userEmail || null,
-                  phone,
-                  area_in_kano: "Kano Municipal",
-                  address: "",
-                })
-                .select("*")
-                .maybeSingle();
+              const insertRow = (phoneValue: string) =>
+                adminSupabase
+                  .from("customers")
+                  .insert({
+                    id: newId,
+                    auth_user_id: user.id,
+                    full_name: fullName,
+                    email: userEmail || null,
+                    phone: phoneValue,
+                    area_in_kano: "Kano Municipal",
+                    address: "",
+                  })
+                  .select("*")
+                  .maybeSingle();
+              let { data: created } = await insertRow(phone);
+              if (!created && !phone.startsWith("g-")) {
+                // The phone already belongs to a guest or another account. Do not take it over:
+                // open the account with a placeholder and let the person link it by email code.
+                ({ data: created } = await insertRow(`g-${user.id.slice(0, 12)}`));
+              }
               byAuth = created ?? null;
             }
             if (!metaRole) {

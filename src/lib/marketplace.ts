@@ -3,6 +3,7 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { getRequiredAnonKey, getRequiredSupabaseUrl, getServiceSupabase } from "@/lib/supabase/admin";
 import { createNotification } from "@/lib/notifications";
+import { phonesMatch } from "@/lib/phone-match";
 import {
   triggerWorkforceOnComplaint,
   triggerWorkforceOnPaymentSubmitted,
@@ -1065,13 +1066,22 @@ export async function createUniversalServiceRequest(data: {
   // Upsert / link customer by normalized phone
   const cleanPhone = data.customerPhone.trim();
   const cleanDigits = normalizePhoneDigits(cleanPhone);
-  const { data: allCustomers } = await supabase.from("customers").select("id, phone");
+  const { data: allCustomers } = await supabase
+    .from("customers")
+    .select("id, phone, password_hash, auth_user_id");
   const existingCustomer = (allCustomers || []).find(
     (c) => normalizePhoneDigits(String(c.phone)) === cleanDigits
   );
+  // A phone number proves nothing. A guest booking may reuse an earlier guest row, but it
+  // must never attach to (or overwrite) a real account unless that customer is signed in.
+  const existingIsAccount = Boolean(
+    existingCustomer && (existingCustomer.password_hash || existingCustomer.auth_user_id)
+  );
 
-  let customerId = data.customerId || (existingCustomer?.id as string | undefined);
-  if (!customerId && cleanPhone) {
+  let customerId =
+    data.customerId ||
+    (existingCustomer && !existingIsAccount ? (existingCustomer.id as string) : undefined);
+  if (!customerId && cleanPhone && !existingCustomer) {
     const newCustId = crypto.randomUUID();
     const baseCust = {
       id: newCustId,
@@ -1948,8 +1958,7 @@ export async function getCustomerByPhoneOrId(query: string): Promise<CustomerPro
     customers.find((c) => {
       if (c.id.toLowerCase() === q) return true;
       if (c.phone.toLowerCase() === q) return true;
-      if (cleanDigits.length >= 7 && normalizePhoneDigits(c.phone).includes(cleanDigits)) return true;
-      if (cleanDigits.length >= 7 && cleanDigits.includes(normalizePhoneDigits(c.phone))) return true;
+      if (cleanDigits.length >= 10 && phonesMatch(c.phone, cleanDigits)) return true;
       if (c.email && c.email.toLowerCase() === q) return true;
       return false;
     }) || null
@@ -2042,47 +2051,36 @@ export async function registerPlumberAccount(data: {
 export async function claimUnlinkedCustomerRequests(params: {
   customerId: string;
   email?: string | null;
+  /** Kept for old callers; a phone number is never enough to claim someone's bookings. */
   phone?: string | null;
+  /**
+   * True only when this person has proved they own the email (a one-time code, or a
+   * confirmed sign-in with that exact email). Without proof nothing is linked.
+   */
+  emailProven?: boolean;
 }): Promise<number> {
+  if (!params.emailProven) return 0;
   const cleanEmail = params.email?.trim().toLowerCase() || "";
-  const normalizedPhone = normalizePhoneDigits(params.phone || "");
-  if (!cleanEmail && normalizedPhone.length < 7) return 0;
+  if (!cleanEmail || !cleanEmail.includes("@")) return 0;
 
   try {
     const supabase = getServiceSupabase();
-    const { data: unlinkedRows } = await supabase
+    // Exact email only (escape the wildcards ilike would otherwise honour).
+    const escaped = cleanEmail.replace(/[\\%_]/g, (c) => "\\" + c);
+    const { data: rows } = await supabase
       .from("service_requests")
-      .select("id, customer_email, customer_phone")
+      .select("id")
       .is("customer_id", null)
       .is("deleted_at", null)
-      .limit(100);
+      .ilike("customer_email", escaped)
+      .limit(500);
+    const matchedIds = (rows || []).map((r) => String(r.id));
+    if (matchedIds.length === 0) return 0;
 
-    const matchedIds: string[] = [];
-    for (const row of unlinkedRows || []) {
-      const rowEmail = row.customer_email ? String(row.customer_email).trim().toLowerCase() : "";
-      const rowDigits = normalizePhoneDigits(String(row.customer_phone || ""));
-      const emailMatches = Boolean(cleanEmail && rowEmail && rowEmail === cleanEmail);
-      const phoneMatches = Boolean(
-        normalizedPhone.length >= 7 &&
-          rowDigits.length >= 7 &&
-          (rowDigits === normalizedPhone ||
-            rowDigits.endsWith(normalizedPhone.slice(-10)) ||
-            normalizedPhone.endsWith(rowDigits.slice(-10)))
-      );
-      if (emailMatches || phoneMatches) {
-        matchedIds.push(String(row.id));
-      }
-    }
-
-    if (matchedIds.length > 0) {
-      await supabase
-        .from("service_requests")
-        .update({
-          customer_id: params.customerId,
-          updated_at: new Date().toISOString(),
-        })
-        .in("id", matchedIds);
-    }
+    await supabase
+      .from("service_requests")
+      .update({ customer_id: params.customerId, updated_at: new Date().toISOString() })
+      .in("id", matchedIds);
     return matchedIds.length;
   } catch {
     return 0;
@@ -2099,6 +2097,8 @@ export async function registerCustomer(data: {
   cityLga?: string;
   neighbourhood?: string;
   propertyType?: string;
+  /** True only after the person proved they own the email on the guest booking (one-time code). */
+  claimVerified?: boolean;
 }): Promise<CustomerProfile> {
   const supabase = getServiceSupabase();
   const cleanPhone = data.phone.trim();
@@ -2112,6 +2112,10 @@ export async function registerCustomer(data: {
     const existingRaw = existing as CustomerProfile & { auth_user_id?: string | null };
     if (existing.password_hash || existingRaw.auth_user_id) {
       throw new Error("An account with this phone number already exists. Please sign in instead.");
+    }
+    // A guest row holds someone's earlier bookings. Taking it over needs proof of ownership.
+    if (!data.claimVerified) {
+      throw new Error("GUEST_CLAIM_REQUIRED");
     }
     if (
       existing.email &&

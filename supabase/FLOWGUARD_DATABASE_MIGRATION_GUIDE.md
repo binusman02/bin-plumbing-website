@@ -30,6 +30,7 @@ Run these files in order on a fresh or staging Supabase PostgreSQL database:
 18. `20261128_public_amina_concierge.sql` — `ai_public_sessions` and message storage for the public Amina concierge (owner/admin-only RLS).
 19. `20261204_session_revocations.sql` — `session_revocations` (service-role only) so logout and password change can invalidate signed customer/plumber cookie sessions. Code fails open until this is applied.
 20. `20261209_security_and_index_fixes.sql` — turns on row security for `device_tokens` (was readable with the public key), removes public access to `cleanup_expired_rate_limits`, and adds indexes for hot filters.
+21. `20261210_account_claims.sql` — `account_claims` (service-role only): one-time email codes that a person must enter before taking over an earlier guest booking record. Registration for a phone that already has guest bookings stops working until this is applied.
 
 ## Storage Buckets (Private)
 - `chat-uploads` (`public = false`, 20 MB limit)

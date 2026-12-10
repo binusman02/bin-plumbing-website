@@ -11,6 +11,7 @@ import { checkRateLimit } from "@/lib/security";
 import { SITE_URL } from "@/lib/seo";
 import { captureActionError } from "@/lib/ai-workforce/incident-monitor";
 import { findCustomerByIdentifier, findPlumberByIdentifier } from "@/lib/auth-lookup";
+import { maskEmail, startGuestClaim, verifyGuestClaim } from "@/lib/account-claim";
 import {
   claimUnlinkedCustomerRequests,
   getAllPlumberAccounts,
@@ -198,6 +199,7 @@ export async function loginCustomerWithPasswordAction(
     const meta = data.user.user_metadata || {};
     const phoneFromMeta = (meta.phone as string) || (!rawId.includes("@") ? rawId : "");
     let resolvedCustomerId: string | null = null;
+    let ownRowId: string | null = null;
     if (phoneFromMeta) {
       const saved = await registerCustomer({
         fullName: (meta.full_name as string) || data.user.email || "Customer",
@@ -210,6 +212,7 @@ export async function loginCustomerWithPasswordAction(
         propertyType: (meta.property_type as string) || undefined,
       }).catch(() => null);
       resolvedCustomerId = saved?.id || null;
+      ownRowId = saved?.id || null;
     }
 
     if (!resolvedCustomerId) {
@@ -218,10 +221,12 @@ export async function loginCustomerWithPasswordAction(
     }
 
     if (resolvedCustomerId) {
+      // Link earlier guest bookings only to the person's OWN row, and only when the sign-in
+      // email is confirmed. A phone number or an unconfirmed email proves nothing.
       await claimUnlinkedCustomerRequests({
         customerId: resolvedCustomerId,
-        email: data.user.email || (rawId.includes("@") ? rawId : undefined),
-        phone: phoneFromMeta || (!rawId.includes("@") ? rawId : undefined),
+        email: data.user.email || null,
+        emailProven: Boolean(data.user.email_confirmed_at) && resolvedCustomerId === ownRowId,
       });
     }
 
@@ -247,6 +252,8 @@ export async function registerCustomerWithPasswordAction(input: {
   neighbourhood?: string;
   propertyType?: string;
   consentPrivacy: boolean;
+  /** One-time code emailed to the address on an earlier guest booking. */
+  claimCode?: string;
 }) {
   try {
     const fullName = input.fullName?.trim() || "";
@@ -294,6 +301,7 @@ export async function registerCustomerWithPasswordAction(input: {
     const existingAccount =
       (await findCustomerByIdentifier(email)) ||
       (await findCustomerByIdentifier(phone));
+    let claimVerified = false;
     if (existingAccount) {
       if (existingAccount.password_hash || existingAccount.auth_user_id) {
         return {
@@ -301,15 +309,41 @@ export async function registerCustomerWithPasswordAction(input: {
           error: "An account with this email or phone number already exists. Please sign in instead.",
         };
       }
-      if (
-        existingAccount.email &&
-        existingAccount.email.trim().toLowerCase() !== email.toLowerCase()
-      ) {
+      // The row belongs to someone who booked as a guest. Typing their phone number is not
+      // proof, so the email on that booking must confirm with a one-time code first.
+      if (!existingAccount.email) {
+        return {
+          success: false,
+          error: "This phone number already has earlier bookings. Please contact support to link them, or use a different number.",
+        };
+      }
+      if (existingAccount.email.trim().toLowerCase() !== email.toLowerCase()) {
         return {
           success: false,
           error: "This phone number is already associated with a different email address. Please sign in or contact support.",
         };
       }
+      const code = (input.claimCode || "").trim();
+      if (!code) {
+        const started = await startGuestClaim(existingAccount.id, existingAccount.email);
+        if (!started.ok) return { success: false, error: started.error };
+        return {
+          success: false,
+          needsClaimCode: true,
+          maskedEmail: started.maskedEmail,
+          error: `We emailed a 6-digit code to ${started.maskedEmail}. Enter it to link your earlier bookings.`,
+        };
+      }
+      const codeOk = await verifyGuestClaim(existingAccount.id, existingAccount.email, code);
+      if (!codeOk) {
+        return {
+          success: false,
+          needsClaimCode: true,
+          maskedEmail: maskEmail(existingAccount.email),
+          error: "That code is wrong or has expired. Check the email, or submit again for a new code.",
+        };
+      }
+      claimVerified = true;
     }
 
     const authEmail =
@@ -358,28 +392,12 @@ export async function registerCustomerWithPasswordAction(input: {
     let hasAuthSession = Boolean(data?.session);
 
     if (error && isRateLimitedOrMailIssue) {
-      // Fallback: create confirmed Supabase Auth user via Admin API so registration never stalls
-      try {
-        const adminSb = getServiceSupabase();
-        const { data: createdAdminUser } = await adminSb.auth.admin.createUser({
-          email: authEmail,
-          password: input.password,
-          email_confirm: true,
-          app_metadata: { role: "customer" },
-          user_metadata: {
-            full_name: fullName,
-            phone,
-            address,
-            state,
-            city_lga: cityLga,
-          },
-        });
-        if (createdAdminUser?.user?.id) {
-          authUserId = createdAdminUser.user.id;
-        }
-      } catch {
-        // Local customer + signed session cookie below still grants portal access cleanly
-      }
+      // Never mark an address as confirmed just because our mail provider failed: that would
+      // let anyone "confirm" an email they do not own. Ask them to try again instead.
+      return {
+        success: false,
+        error: "We could not send your confirmation email just now. Please try again in a few minutes.",
+      };
     } else if (error) {
       return {
         success: false,
@@ -412,12 +430,14 @@ export async function registerCustomerWithPasswordAction(input: {
       cityLga: `${cityLga}, ${state}`,
       neighbourhood: input.neighbourhood?.trim() || undefined,
       propertyType: input.propertyType || "Residential / Villa",
+      claimVerified,
     });
 
+    // Earlier guest bookings are linked only after the email code was entered correctly.
     await claimUnlinkedCustomerRequests({
       customerId: savedCustomer.id,
       email,
-      phone,
+      emailProven: claimVerified,
     });
 
     await clearPlumberSessionCookie();

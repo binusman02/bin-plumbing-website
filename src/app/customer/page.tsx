@@ -87,10 +87,14 @@ export default async function CustomerPortalPage({
       }
 
       // Link any prior guest service requests booked with this customer's email or phone
+      // Only with a confirmed sign-in email that matches this account; a phone proves nothing.
       await claimUnlinkedCustomerRequests({
         customerId: actor.id,
-        email: targetCustomer.email || user?.email || null,
-        phone: targetCustomer.phone || null,
+        email: user?.email || null,
+        emailProven:
+          Boolean(user?.email_confirmed_at) &&
+          Boolean(user?.email) &&
+          String(user?.email).toLowerCase() === String(targetCustomer.email || "").toLowerCase(),
       });
 
       // Query all service requests belonging to this customer (including any linked rows for same auth_user_id)

@@ -51,10 +51,12 @@ export async function executeSafeSystemRepair(
     let linkedCount = 0;
     for (const c of customers || []) {
       customersChecked += 1;
+      // Linking now needs proof the person owns the email, which an automated repair cannot
+      // have. It stays a no-op until a customer proves it by signing in with a confirmed email.
       const count = await claimUnlinkedCustomerRequests({
         customerId: String(c.id),
         email: c.email ? String(c.email) : null,
-        phone: c.phone ? String(c.phone) : null,
+        emailProven: false,
       }).catch(() => 0);
       linkedCount += count;
     }

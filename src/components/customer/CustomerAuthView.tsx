@@ -56,6 +56,9 @@ export function CustomerAuthView({
   const [regPhone, setRegPhone] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
+  // Set when this phone already has earlier bookings: the emailed one-time code.
+  const [claimMaskedEmail, setClaimMaskedEmail] = useState("");
+  const [claimCode, setClaimCode] = useState("");
   const [regAddress, setRegAddress] = useState("");
   const [regState, setRegState] = useState("");
   const [regCityLga, setRegCityLga] = useState("");
@@ -123,7 +126,15 @@ export function CustomerAuthView({
         state: regState,
         cityLga: regCityLga || activeLocations[0] || "City Area",
         consentPrivacy: regConsent,
+        claimCode: claimCode.trim() || undefined,
       });
+      if (!res.success && "needsClaimCode" in res && res.needsClaimCode) {
+        setClaimMaskedEmail(String(res.maskedEmail || "your email"));
+        setClaimCode("");
+        setAuthError(res.error || "Enter the code we emailed you.");
+        setAuthLoading(false);
+        return;
+      }
       if (!res.success) {
         setAuthError(res.error || "Could not create account.");
         setAuthLoading(false);
@@ -366,8 +377,33 @@ export function CustomerAuthView({
               .
             </span>
           </label>
+          {claimMaskedEmail && (
+            <div>
+              <label className={AUTH_LABEL_CLASS}>
+                Code sent to {claimMaskedEmail} *
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                value={claimCode}
+                onChange={(e) => setClaimCode(e.target.value.replace(/D/g, ""))}
+                placeholder="6-digit code"
+                className={AUTH_INPUT_CLASS}
+              />
+            </div>
+          )}
           <button type="submit" disabled={authLoading} className={AUTH_PRIMARY_BTN_CLASS}>
-            {authLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Account"}
+            {authLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : claimMaskedEmail ? (
+              "Verify and create account"
+            ) : (
+              "Create Account"
+            )}
           </button>
           <button
             type="button"
