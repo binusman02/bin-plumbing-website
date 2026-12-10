@@ -388,7 +388,7 @@ export async function registerCustomerWithPasswordAction(input: {
       };
     }
 
-    let authUserId = data?.user?.id;
+    const authUserId = data?.user?.id;
     let hasAuthSession = Boolean(data?.session);
 
     if (error && isRateLimitedOrMailIssue) {
