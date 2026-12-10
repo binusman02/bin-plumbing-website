@@ -383,7 +383,7 @@ export default function RequestFormClient({
                     : "border-[#CBD5E1] bg-white text-[#4B5B70]"
                 }`}
               >
-                Standard Request
+                Standard
               </button>
               <button
                 type="button"
@@ -394,7 +394,7 @@ export default function RequestFormClient({
                     : "border-[#CBD5E1] bg-white text-[#4B5B70]"
                 }`}
               >
-                Urgent / Leak Emergency
+                Urgent
               </button>
             </div>
           </div>

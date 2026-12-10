@@ -201,7 +201,7 @@ export function ApplicationAuthGate() {
               className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F5B301] px-6 text-base font-bold text-[#07152B] hover:bg-[#e5a700] disabled:opacity-60"
             >
               {authBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <UserPlus className="h-5 w-5" />}
-              <span>Create Account & Continue to Application</span>
+              <span>Create account</span>
             </button>
           </form>
         ) : (

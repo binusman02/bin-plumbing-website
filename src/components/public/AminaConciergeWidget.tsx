@@ -753,8 +753,8 @@ export default function AminaConciergeWidget({
                     onChange={(v) => setUrgency(v === "urgent" ? "urgent" : "standard")}
                     ariaLabel="Urgency"
                     options={[
-                      { value: "standard", label: "Standard Request" },
-                      { value: "urgent", label: "Urgent Emergency" },
+                      { value: "standard", label: "Standard" },
+                      { value: "urgent", label: "Urgent" },
                     ]}
                   />
                 </div>
@@ -837,7 +837,7 @@ export default function AminaConciergeWidget({
                   className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] text-xs font-extrabold text-white hover:bg-[#132f57] disabled:opacity-50"
                 >
                   {bookingSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {bookingSubmitting ? "Creating Ticket..." : "Confirm Request & Get Ticket"}
+                  {bookingSubmitting ? "Booking..." : "Book now"}
                 </button>
               </form>
             )}

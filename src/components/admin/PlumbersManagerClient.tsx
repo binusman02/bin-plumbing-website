@@ -788,7 +788,7 @@ export default function PlumbersManagerClient({
                     disabled={isPending}
                     className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-[#0B1F3A] hover:bg-slate-100"
                   >
-                    Save Checklist & Notes
+                    Save
                   </button>
                 </div>
 

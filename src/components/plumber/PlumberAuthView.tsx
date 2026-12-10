@@ -148,7 +148,7 @@ export function PlumberAuthView({
             href="/join-as-plumber"
             className={`${AUTH_PRIMARY_BTN_CLASS} inline-flex items-center justify-center text-center`}
           >
-            {currentPlumber ? "View Application Details" : "Complete Plumber Application"}
+            {currentPlumber ? "View application" : "Apply now"}
           </Link>
 
           <button
@@ -271,7 +271,7 @@ export function PlumberAuthView({
             {authLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              "Sign In to Technician Portal"
+              "Sign in"
             )}
           </button>
 

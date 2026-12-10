@@ -400,7 +400,7 @@ export function CustomerAuthView({
             {authLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : claimMaskedEmail ? (
-              "Verify and create account"
+              "Verify and continue"
             ) : (
               "Create Account"
             )}

@@ -219,7 +219,7 @@ export default function PlumberApplicationClient({
             href="/plumber"
             className="inline-flex h-11 items-center rounded-xl bg-[#F5B301] px-5 text-sm font-bold text-[#07152B] hover:bg-[#e5a700]"
           >
-            Open Technician Portal
+            Open portal
           </Link>
           <button
             type="button"
@@ -256,7 +256,7 @@ export default function PlumberApplicationClient({
             href="/plumber"
             className="inline-flex h-11 items-center rounded-xl bg-[#F5B301] px-5 text-sm font-bold text-[#07152B] hover:bg-[#e5a700]"
           >
-            Check Status in Technician Portal
+            Check status
           </Link>
           <Link
             href="/"

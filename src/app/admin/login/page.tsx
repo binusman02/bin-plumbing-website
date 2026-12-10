@@ -133,7 +133,7 @@ export default function AdminLoginPage() {
                 <span>Sending reset link...</span>
               </>
             ) : (
-              <span>Send Password Reset Link</span>
+              <span>Send reset link</span>
             )}
           </button>
 

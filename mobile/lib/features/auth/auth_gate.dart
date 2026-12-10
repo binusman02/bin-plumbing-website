@@ -230,7 +230,7 @@ class _RoleValidatedPortalState extends State<_RoleValidatedPortal> {
                         }
                         await SupabaseConfig.client.auth.signOut();
                       },
-                      child: const Text("Sign Out & Switch Account"),
+                      child: const Text("Sign out"),
                     ),
                   ],
                 ),
@@ -647,7 +647,7 @@ class _SignInScreenState extends State<SignInScreen> {
                           );
                         },
                         child: const Text(
-                          "Apply as a Plumber on Web",
+                          "Apply as a plumber",
                           style: TextStyle(
                             color: FlowGuardTheme.navy,
                             fontWeight: FontWeight.w700,
