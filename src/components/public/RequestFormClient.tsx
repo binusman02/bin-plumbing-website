@@ -20,17 +20,9 @@ import { submitServiceRequest } from "@/app/actions/service-requests";
 import { LiveMap } from "@/components/map/LiveMap";
 import { ClassicSelect } from "@/components/ui/ClassicSelect";
 
-const NIGERIAN_STATES = [
-  "Abuja (FCT)",
-  "Bauchi State",
-  "Jigawa State",
-  "Kaduna State",
-  "Kano State",
-  "Katsina State",
-  "Lagos State",
-  "Plateau State",
-  "Other State",
-];
+// FlowGuard only serves Kano for now. Add more states here when coverage grows.
+const NIGERIAN_STATES = ["Kano State"];
+const DEFAULT_STATE = NIGERIAN_STATES[0];
 
 const STEPS = [
   { id: 1, label: "Service" },
@@ -59,7 +51,7 @@ export default function RequestFormClient({
     fullName: "",
     phone: "",
     email: "",
-    state: defaultState,
+    state: DEFAULT_STATE,
     cityOrLga: "",
     customCityOrLga: "",
     neighbourhood: "",
@@ -100,6 +92,7 @@ export default function RequestFormClient({
           setFormData((prev) => ({
             ...prev,
             ...parsed,
+            state: DEFAULT_STATE,
             problemType: initialService || parsed.problemType || prev.problemType,
           }));
         }
@@ -416,10 +409,7 @@ export default function RequestFormClient({
                 value={formData.state}
                 onChange={(val) => setFormData((p) => ({ ...p, state: val }))}
                 placeholder="Select State"
-                options={[
-                  { value: "", label: "Select State" },
-                  ...NIGERIAN_STATES.map((st) => ({ value: st, label: st })),
-                ]}
+                options={NIGERIAN_STATES.map((st) => ({ value: st, label: st }))}
               />
             </div>
             <div>
